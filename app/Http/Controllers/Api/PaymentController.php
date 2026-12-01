@@ -132,7 +132,9 @@ class PaymentController extends Controller
                             $locked->paid_at = now();
                         } else {
                             $locked->status = $providerStatus;
-                            $locked->cancelled_at = now();
+                            if ($providerStatus === 'CANCELLED') {
+                                $locked->cancelled_at = now();
+                            }
                         }
                         $locked->provider_response = $result;
                         $locked->save();
