@@ -203,7 +203,7 @@ class PaymentController extends Controller
             $result = app(DokuSnapService::class, ['account' => $transaction->paymentAccount])
                 ->expire($transaction->provider_reference, $transaction->merchant_reference);
 
-            DB::transaction(function () use ($transaction, $result) {
+            $cancelled = DB::transaction(function () use ($transaction, $result) {
                 $tx = PaymentTransaction::whereKey($transaction->id)->lockForUpdate()->firstOrFail();
                 if ($tx->status === 'PENDING') {
                     $tx->status = 'CANCELLED';
@@ -216,7 +216,15 @@ class PaymentController extends Controller
                         'metadata' => $result,
                     ]);
                 }
+                return $tx->status === 'CANCELLED';
             });
+
+            if (!$cancelled) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Transaksi sudah berubah status dan tidak dapat dipakai untuk voucher. Periksa status pembayaran terlebih dahulu.',
+                ], 409);
+            }
             return $this->present($transaction->fresh());
         } catch (Throwable $e) {
             report($e);
