@@ -33,7 +33,7 @@ class DokuPaymentController extends Controller
     {
         $data = $request->validate([
             'name' => ['required', 'string', 'max:120'],
-            'environment' => ['required', 'in:production'],
+            'environment' => ['required', 'in:sandbox,production'],
             'client_id' => ['required', 'string', 'max:128'],
             'client_secret' => ['nullable', 'string', 'max:5000'],
             'merchant_private_key' => ['nullable', 'string', 'max:12000'],
@@ -73,7 +73,6 @@ class DokuPaymentController extends Controller
             $account->merchant_private_key = str_replace("\\n", "\n", $privateKey);
         }
 
-        $data['environment'] = 'production';
         $account->fill($data);
         $account->is_active = true;
         $account->currency = 'IDR';
