@@ -29,6 +29,7 @@ class PaymentProviderController extends Controller
             $hasActiveDoku = PaymentAccount::query()
                 ->where('user_id', $request->user()->id)
                 ->where('provider', 'doku')
+                ->where('environment', 'production')
                 ->where('is_active', true)
                 ->whereNotNull('client_id')
                 ->where('client_id', '!=', '')
