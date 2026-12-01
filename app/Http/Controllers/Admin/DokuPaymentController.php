@@ -36,7 +36,6 @@ class DokuPaymentController extends Controller
             'environment' => ['required', 'in:sandbox,production'],
             'client_id' => ['required', 'string', 'max:128'],
             'client_secret' => ['nullable', 'string', 'max:5000'],
-            'merchant_private_key' => ['nullable', 'string', 'max:12000'],
             'merchant_id' => ['required', 'string', 'max:64'],
             'terminal_id' => ['required', 'string', 'max:16'],
             'postal_code' => ['required', 'string', 'max:16'],
@@ -47,35 +46,50 @@ class DokuPaymentController extends Controller
             ?? new PaymentAccount(['user_id' => $request->user()->id, 'provider' => 'doku']);
 
         $secret = trim((string) ($data['client_secret'] ?? ''));
-        $privateKey = trim((string) ($data['merchant_private_key'] ?? ''));
-        unset($data['client_secret'], $data['merchant_private_key']);
+        unset($data['client_secret']);
 
-        if (!$account->exists && ($secret === '' || $privateKey === '')) {
+        if (!$account->exists && $secret === '') {
             return back()->withErrors([
-                'client_secret' => 'Client Secret dan Merchant Private Key wajib diisi untuk konfigurasi pertama.',
-            ])->withInput($request->except(['client_secret', 'merchant_private_key']));
-        }
-
-        if ($privateKey !== '') {
-            $normalizedPrivateKey = str_replace('\\n', "\n", $privateKey);
-            $key = openssl_pkey_get_private($normalizedPrivateKey);
-            if ($key === false) {
-                return back()->withErrors([
-                    'merchant_private_key' => 'Merchant Private Key tidak valid. Masukkan private key PEM yang sesuai dengan Client ID DOKU.',
-                ])->withInput($request->except(['client_secret', 'merchant_private_key']));
-            }
+                'client_secret' => 'Active Secret Key wajib diisi untuk konfigurasi pertama.',
+            ])->withInput($request->except(['client_secret']));
         }
 
         if (!$account->exists || $secret !== '') {
             $account->client_secret = $secret;
         }
-        if (!$account->exists || $privateKey !== '') {
-            $account->merchant_private_key = str_replace("\\n", "\n", $privateKey);
-        }
 
         $account->fill($data);
+        $account->channel_id = 'H2H';
         $account->is_active = true;
         $account->currency = 'IDR';
+
+        // Create the merchant RSA key pair on the server. Keep the private key
+        // encrypted in the database and expose only the public key for DOKU registration.
+        if (!$account->merchant_private_key || !$account->merchant_public_key) {
+            $privateKey = $account->merchant_private_key
+                ? openssl_pkey_get_private($account->merchant_private_key)
+                : false;
+
+            if ($privateKey === false) {
+                $privateKey = openssl_pkey_new([
+                    'private_key_type' => OPENSSL_KEYTYPE_RSA,
+                    'private_key_bits' => 2048,
+                ]);
+
+                if ($privateKey === false || !openssl_pkey_export($privateKey, $privatePem)) {
+                    throw new \\RuntimeException('Gagal membuat Merchant RSA Private Key untuk DOKU SNAP.');
+                }
+
+                $account->merchant_private_key = $privatePem;
+            }
+
+            $keyDetails = openssl_pkey_get_details($privateKey);
+            if (!$keyDetails || empty($keyDetails['key'])) {
+                throw new \\RuntimeException('Gagal mengambil Merchant RSA Public Key.');
+            }
+            $account->merchant_public_key = $keyDetails['key'];
+        }
+
         $account->save();
 
         return back()->with('success', 'Konfigurasi DOKU SNAP QRIS tersimpan. Secret dan private key dienkripsi dan tidak ditampilkan kembali.');
