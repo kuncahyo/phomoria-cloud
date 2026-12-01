@@ -56,7 +56,7 @@ class DokuSnapService
 
     private function token(): string
     {
-        $cacheKey = 'doku_snap_b2b_token_' . $this->account->id;
+        $cacheKey = 'doku_snap_b2b_token_' . $this->account->id . '_' . $this->account->environment . '_' . sha1((string) $this->account->client_id);
         return Cache::remember($cacheKey, now()->addSeconds(840), function (): string {
             $timestamp = $this->timestampUtc();
             $response = Http::timeout(20)->acceptJson()->withHeaders([
