@@ -22,6 +22,9 @@ class PaymentController extends Controller
         ]);
 
         $user = $request->user();
+        if (($user->payment_provider ?: 'midtrans') !== 'doku') {
+            return response()->json(['success' => false, 'message' => 'Provider pembayaran akun saat ini bukan DOKU.'], 409);
+        }
         $device = $user->devices()->where('device_uuid', $data['device_uuid'])->first();
         if (!$device) return response()->json(['success' => false, 'message' => 'Device tidak ditemukan.'], 404);
         if ($device->status !== 'ACTIVE') return response()->json(['success' => false, 'message' => 'Device tidak aktif.'], 422);
