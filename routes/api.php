@@ -7,6 +7,7 @@ use App\Http\Controllers\Api\SessionUploadController;
 use App\Http\Controllers\Api\VoucherController;
 use App\Http\Controllers\Api\DokuWebhookController;
 use App\Http\Controllers\Api\PaymentController;
+use App\Http\Controllers\Api\PaymentProviderController;
 use App\Http\Controllers\System\PaymentProtectionController;
 
 // Authorized payment-protection controls. These remain reachable during suspension.
@@ -37,6 +38,9 @@ Route::middleware("auth:sanctum")->group(function () {
     Route::get("device/config", [DeviceController::class, "config"]);
 
     // DOKU Checkout
+    Route::get('/account/payment-provider', [PaymentProviderController::class, 'show']);
+    Route::put('/account/payment-provider', [PaymentProviderController::class, 'update']);
+
     Route::post('/payments', [PaymentController::class, 'store']);
     Route::get('/payments/{publicId}', [PaymentController::class, 'show']);
     Route::post('/payments/{publicId}/refresh', [PaymentController::class, 'refresh'])
