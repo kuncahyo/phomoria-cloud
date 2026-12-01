@@ -96,6 +96,7 @@ class DeviceController extends Controller
                     'id' => $request->user()->id,
                     'name' => $request->user()->name,
                     'email' => $request->user()->email,
+                    'payment_provider' => $request->user()->payment_provider ?: 'midtrans',
                 ],
                 'device' => [
                     'id' => $device->id,
