@@ -77,7 +77,7 @@ class DokuPaymentController extends Controller
                 ]);
 
                 if ($privateKey === false || !openssl_pkey_export($privateKey, $privatePem)) {
-                    throw new \\RuntimeException('Gagal membuat Merchant RSA Private Key untuk DOKU SNAP.');
+                    throw new \RuntimeException('Gagal membuat Merchant RSA Private Key untuk DOKU SNAP.');
                 }
 
                 $account->merchant_private_key = $privatePem;
@@ -85,7 +85,7 @@ class DokuPaymentController extends Controller
 
             $keyDetails = openssl_pkey_get_details($privateKey);
             if (!$keyDetails || empty($keyDetails['key'])) {
-                throw new \\RuntimeException('Gagal mengambil Merchant RSA Public Key.');
+                throw new \RuntimeException('Gagal mengambil Merchant RSA Public Key.');
             }
             $account->merchant_public_key = $keyDetails['key'];
         }
