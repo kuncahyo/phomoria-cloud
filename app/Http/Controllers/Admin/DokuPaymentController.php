@@ -39,7 +39,6 @@ class DokuPaymentController extends Controller
             'merchant_id' => ['required', 'string', 'max:64'],
             'terminal_id' => ['required', 'string', 'max:16'],
             'postal_code' => ['required', 'string', 'max:16'],
-            'channel_id' => ['required', 'in:H2H'],
         ]);
 
         $account = $this->account($request)
