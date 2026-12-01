@@ -123,15 +123,24 @@ class PaymentController extends Controller
             $result = app(DokuCheckoutService::class, ['account' => $transaction->paymentAccount])
                 ->checkStatus($transaction->merchant_reference);
             $providerStatus = strtoupper((string) data_get($result, 'response.transaction.status', data_get($result, 'transaction.status', '')));
-            if ($providerStatus === 'SUCCESS') {
-                DB::transaction(function () use ($transaction, $result) {
+            if (in_array($providerStatus, ['SUCCESS', 'EXPIRED', 'CANCELLED'], true)) {
+                DB::transaction(function () use ($transaction, $result, $providerStatus) {
                     $locked = PaymentTransaction::whereKey($transaction->id)->lockForUpdate()->firstOrFail();
                     if ($locked->status === 'PENDING') {
-                        $locked->status = 'PAID';
-                        $locked->paid_at = now();
+                        if ($providerStatus === 'SUCCESS') {
+                            $locked->status = 'PAID';
+                            $locked->paid_at = now();
+                        } else {
+                            $locked->status = $providerStatus;
+                            $locked->cancelled_at = now();
+                        }
                         $locked->provider_response = $result;
                         $locked->save();
-                        $locked->events()->create(['source' => 'doku_checkout_status', 'status' => 'PAID', 'metadata' => $result]);
+                        $locked->events()->create([
+                            'source' => 'doku_checkout_status',
+                            'status' => $locked->status,
+                            'metadata' => $result,
+                        ]);
                     }
                 });
             }
