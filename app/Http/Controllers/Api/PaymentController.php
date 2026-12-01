@@ -138,17 +138,22 @@ class PaymentController extends Controller
             ->with('paymentAccount')
             ->firstOrFail();
 
-        // The desktop polls Cloud frequently; query DOKU at most once every 10 seconds.
-        if ($transaction->status !== 'PENDING' || !$transaction->provider_reference
+        $recoveringUnknown = $transaction->status === 'CREATION_UNKNOWN' && !$transaction->provider_reference;
+        if (!in_array($transaction->status, ['PENDING', 'CREATION_UNKNOWN'], true)
             || $transaction->updated_at->gt(now()->subSeconds(10))) {
             return $this->present($transaction);
         }
 
+        $referenceNo = $transaction->provider_reference ?: $transaction->merchant_reference;
         try {
+            // DOKU returns the provider reference in Generate QRIS. If the original
+            // create request timed out after DOKU accepted it, the partner reference
+            // is also used to reconcile that same transaction instead of generating
+            // another QR.
             $result = app(DokuSnapService::class, ['account' => $transaction->paymentAccount])
-                ->query($transaction->provider_reference, $transaction->merchant_reference);
-
+                ->query($referenceNo, $transaction->merchant_reference);
             $providerStatus = DokuSnapService::statusFromQuery($result);
+
             if ($providerStatus === 'PAID') {
                 $reportedAmount = data_get($result, 'amount.value');
                 $reportedCurrency = data_get($result, 'amount.currency');
@@ -159,9 +164,25 @@ class PaymentController extends Controller
                 }
             }
 
-            DB::transaction(function () use ($transaction, $result, $providerStatus) {
+            // If QR creation timed out and DOKU confirms an unpaid QR exists,
+            // expire that orphan QR before allowing the user to start a new session.
+            if ($recoveringUnknown && $providerStatus === 'PENDING') {
+                try {
+                    app(DokuSnapService::class, ['account' => $transaction->paymentAccount])
+                        ->expire($referenceNo, $transaction->merchant_reference);
+                    $providerStatus = 'CANCELLED';
+                    $result['recoveryAction'] = 'EXPIRED_UNKNOWN_QR';
+                } catch (Throwable $expireError) {
+                    report($expireError);
+                    // Keep CREATION_UNKNOWN. Never create another QR while the old
+                    // provider transaction cannot be conclusively expired.
+                }
+            }
+
+            DB::transaction(function () use ($transaction, $result, $providerStatus, $referenceNo) {
                 $tx = PaymentTransaction::whereKey($transaction->id)->lockForUpdate()->firstOrFail();
-                if ($tx->status === 'PENDING') {
+                if (in_array($tx->status, ['PENDING', 'CREATION_UNKNOWN'], true)) {
+                    $tx->provider_reference = $tx->provider_reference ?: (string) data_get($result, 'originalReferenceNo', $referenceNo);
                     if ($providerStatus !== 'PENDING') {
                         $tx->status = $providerStatus;
                         if ($providerStatus === 'PAID') $tx->paid_at = now();
