@@ -56,6 +56,16 @@ class DokuPaymentController extends Controller
             ])->withInput($request->except(['client_secret', 'merchant_private_key']));
         }
 
+        if ($privateKey !== '') {
+            $normalizedPrivateKey = str_replace('\\n', "\n", $privateKey);
+            $key = openssl_pkey_get_private($normalizedPrivateKey);
+            if ($key === false) {
+                return back()->withErrors([
+                    'merchant_private_key' => 'Merchant Private Key tidak valid. Masukkan private key PEM yang sesuai dengan Client ID DOKU.',
+                ])->withInput($request->except(['client_secret', 'merchant_private_key']));
+            }
+        }
+
         if (!$account->exists || $secret !== '') {
             $account->client_secret = $secret;
         }
