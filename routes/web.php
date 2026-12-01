@@ -155,6 +155,6 @@ Route::middleware('auth')->group(function () {
         ->name('admin.doku.test');
 
     Route::get('/admin/doku/test/{publicId}/status', [DokuPaymentController::class, 'status'])
-        ->middleware('throttle:1,1')
+        ->middleware('throttle:6,1')
         ->name('admin.doku.status');
 });
