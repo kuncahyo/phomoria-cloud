@@ -96,11 +96,10 @@ class PaymentController extends Controller
             report($e);
             // Do not blindly retry: a timeout may happen after DOKU created the hosted page.
             $transaction->update(['status' => 'CREATION_UNKNOWN']);
-            return response()->json([
-                'success' => false,
-                'message' => 'Status pembuatan pembayaran belum dapat dipastikan. Jangan membuat sesi baru; lakukan pemeriksaan transaksi atau hubungi admin.',
-                'transaction_id' => $transaction->public_id,
-            ], 502);
+            // Return the persisted transaction in the normal data envelope. The
+            // desktop can then keep polling this exact transaction instead of
+            // losing its ID when the provider request times out after creation.
+            return $this->present($transaction->fresh(), 202);
         }
     }
 
