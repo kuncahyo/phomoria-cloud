@@ -153,8 +153,11 @@ class DokuPaymentController extends Controller
                     ->query($transaction->provider_reference, $transaction->merchant_reference);
                 $providerStatus = DokuSnapService::statusFromQuery($result);
                 $reportedAmount = data_get($result, 'amount.value');
+                $reportedCurrency = data_get($result, 'amount.currency');
                 if ($providerStatus === 'PAID'
-                    && ($reportedAmount === null || (int) round((float) $reportedAmount) !== (int) $transaction->amount)) {
+                    && ($reportedAmount === null
+                        || (int) round((float) $reportedAmount) !== (int) $transaction->amount
+                        || strtoupper((string) $reportedCurrency) !== (string) $transaction->currency)) {
                     throw new \RuntimeException('Nominal pada status DOKU tidak cocok dengan transaksi.');
                 }
 
