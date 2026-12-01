@@ -18,7 +18,7 @@
             <div class="doku-field"><label>Client ID / Client Key</label><input name="client_id" value="{{ old('client_id', $account->client_id ?? '') }}" required autocomplete="off"></div>
             <div class="doku-field"><label>Client Secret</label><input type="password" name="client_secret" value="" placeholder="{{ $account && $account->client_secret ? 'Tersimpan — kosongkan untuk mempertahankan' : 'Masukkan Client Secret' }}" autocomplete="new-password" {{ !$account || !$account->client_secret ? 'required' : '' }}></div>
             <div class="doku-field"><label>Merchant ID</label><input name="merchant_id" value="{{ old('merchant_id', $account->merchant_id ?? '') }}" required></div>
-            <div class="doku-field"><label>Terminal ID</label><input name="terminal_id" value="{{ old('terminal_id', $account->terminal_id ?? '') }}" required></div>
+            <div class="doku-field"><label>Terminal ID</label><input name="terminal_id" value="{{ old('terminal_id', $account->terminal_id ?? 'A01') }}" maxlength="16" pattern="[A-Za-z0-9]+" title="Maksimal 16 karakter alfanumerik, tanpa spasi." placeholder="Contoh: A01" required><small class="doku-muted">Diisi manual untuk percobaan awal. Contoh pada dokumentasi API DOKU: A01. Maksimal 16 karakter huruf/angka, tanpa spasi. Jika DOKU memberikan Terminal ID khusus untuk akun Anda, gunakan nilai tersebut.</small></div>
             <div class="doku-field"><label>Postal Code</label><input name="postal_code" value="{{ old('postal_code', $account->postal_code ?? '') }}" required></div>
             <div class="doku-field"><label>Channel ID</label><select name="channel_id"><option value="H2H" selected>H2H (Host-to-Host)</option></select></div>
         </div>
