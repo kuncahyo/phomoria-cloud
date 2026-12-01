@@ -82,7 +82,9 @@ class DokuWebhookController extends Controller
             } elseif (in_array($status, ['EXPIRED', 'CANCELLED'], true)
                     && $locked->status === 'PENDING') {
                 $locked->status = $status;
-                $locked->cancelled_at = now();
+                if ($status === 'CANCELLED') {
+                    $locked->cancelled_at = now();
+                }
                 $locked->provider_response = $payload;
                 $locked->save();
             }
