@@ -53,6 +53,7 @@ class PaymentController extends Controller
         $account = PaymentAccount::query()
             ->where('user_id', $user->id)
             ->where('provider', 'doku')
+            ->where('environment', 'production')
             ->where('is_active', true)->first();
 
         if (!$account || !$account->client_id || !$account->client_secret
