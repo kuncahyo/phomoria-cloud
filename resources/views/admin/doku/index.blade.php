@@ -28,7 +28,7 @@
     </form>
 
     <div class="doku-card">
-        <h2>Uji Generate QRIS Sandbox</h2>
+        <h2>Uji Generate QRIS</h2>
         <p class="doku-muted">Membuat transaksi QRIS dinamis langsung melalui DOKU SNAP menggunakan harga perangkat. Tes ini membuat transaksi sungguhan pada environment yang dipilih.</p>
         <form method="POST" action="{{ route('admin.doku.test.generate') }}">
             @csrf
