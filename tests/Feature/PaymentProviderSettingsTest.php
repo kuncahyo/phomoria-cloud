@@ -80,6 +80,19 @@ class PaymentProviderSettingsTest extends TestCase
             ->assertJsonPath('data.provider', 'midtrans');
     }
 
+
+    public function test_doku_payment_api_rejects_requests_when_account_provider_is_midtrans(): void
+    {
+        $user = $this->createUser('midtrans-payment@example.test');
+        Sanctum::actingAs($user);
+
+        $this->postJson('/api/payments', [
+            'device_uuid' => '123e4567-e89b-12d3-a456-426614174000',
+            'client_session_id' => '123e4567-e89b-12d3-a456-426614174001',
+        ])->assertStatus(409)
+            ->assertJsonPath('success', false);
+    }
+
     public function test_unknown_payment_provider_is_rejected(): void
     {
         $user = $this->createUser('invalid@example.test');
