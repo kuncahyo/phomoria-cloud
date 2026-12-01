@@ -30,12 +30,18 @@ class PaymentProviderController extends Controller
                 ->where('user_id', $request->user()->id)
                 ->where('provider', 'doku')
                 ->where('is_active', true)
+                ->whereNotNull('client_id')
+                ->whereNotNull('client_secret')
+                ->whereNotNull('merchant_private_key')
+                ->whereNotNull('merchant_id')
+                ->whereNotNull('terminal_id')
+                ->whereNotNull('postal_code')
                 ->exists();
 
             if (!$hasActiveDoku) {
                 return response()->json([
                     'success' => false,
-                    'message' => 'Konfigurasi akun DOKU aktif belum tersedia. Konfigurasikan DOKU terlebih dahulu.',
+                    'message' => 'Konfigurasi DOKU SNAP QRIS belum lengkap. Lengkapi Client ID, Client Secret, Merchant Private Key, Merchant ID, Terminal ID, dan Postal Code terlebih dahulu.',
                 ], 422);
             }
         }
