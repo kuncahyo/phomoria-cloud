@@ -14,7 +14,7 @@
         @csrf
         <div class="doku-grid">
             <div class="doku-field"><label>Nama Konfigurasi</label><input name="name" value="{{ old('name', $account->name ?? 'DOKU SNAP QRIS') }}" required></div>
-            <div class="doku-field"><label>Environment</label><select name="environment"><option value="sandbox" @selected(old('environment', $account->environment ?? 'sandbox') === 'sandbox')>Sandbox</option><option value="production" @selected(old('environment', $account->environment ?? '') === 'production')>Production</option></select></div>
+            <div class="doku-field"><label>Environment</label><input value="Production" readonly><input type="hidden" name="environment" value="production"></div>
             <div class="doku-field"><label>Client ID / Client Key</label><input name="client_id" value="{{ old('client_id', $account->client_id ?? '') }}" required autocomplete="off"></div>
             <div class="doku-field"><label>Client Secret</label><input type="password" name="client_secret" value="" placeholder="{{ $account && $account->client_secret ? 'Tersimpan — kosongkan untuk mempertahankan' : 'Masukkan Client Secret' }}" autocomplete="new-password" {{ !$account || !$account->client_secret ? 'required' : '' }}></div>
             <div class="doku-field"><label>Merchant ID</label><input name="merchant_id" value="{{ old('merchant_id', $account->merchant_id ?? '') }}" required></div>
@@ -24,12 +24,12 @@
         </div>
         <div class="doku-field"><label>Merchant Private Key (PEM)</label><textarea name="merchant_private_key" autocomplete="off" spellcheck="false" placeholder="{{ $account && $account->merchant_private_key ? 'Private Key tersimpan — kosongkan untuk mempertahankan' : '-----BEGIN PRIVATE KEY-----&#10;...&#10;-----END PRIVATE KEY-----' }}" {{ !$account || !$account->merchant_private_key ? 'required' : '' }}></textarea></div>
         <button class="doku-button" type="submit">Simpan Konfigurasi SNAP</button>
-        <p class="doku-muted" style="font-size:12px;margin-top:12px">Client Secret dan Merchant Private Key disimpan terenkripsi. Saat mengubah konfigurasi, kolom secret yang dikosongkan akan mempertahankan nilai tersimpan. Gunakan kredensial SNAP dari DOKU sesuai environment yang dipilih.</p>
+        <p class="doku-muted" style="font-size:12px;margin-top:12px">Client Secret dan Merchant Private Key disimpan terenkripsi. Saat mengubah konfigurasi, kolom secret yang dikosongkan akan mempertahankan nilai tersimpan. Integrasi ini menggunakan endpoint DOKU Production saja. Gunakan kredensial SNAP Production.</p>
     </form>
 
     <div class="doku-card">
         <h2>Uji Generate QRIS</h2>
-        <p class="doku-muted">Membuat transaksi QRIS dinamis langsung melalui DOKU SNAP menggunakan harga perangkat. Tes ini membuat transaksi sungguhan pada environment yang dipilih.</p>
+        <p class="doku-muted">Membuat transaksi QRIS dinamis langsung melalui DOKU SNAP menggunakan harga perangkat. Tes ini membuat transaksi sungguhan pada DOKU Production. Gunakan perangkat uji dengan harga sesi kecil (misalnya Rp100).</p>
         <form method="POST" action="{{ route('admin.doku.test.generate') }}">
             @csrf
             <div class="doku-field"><label>Perangkat</label><select name="device_id" required><option value="">Pilih perangkat</option>@foreach($devices as $device)<option value="{{ $device->id }}">{{ $device->computer_name }} — Rp {{ number_format($device->session_price ?? 0, 0, ',', '.') }}</option>@endforeach</select></div>
