@@ -7,6 +7,7 @@ use App\Models\Photo;
 use App\Models\Device;
 use App\Models\PhotoSession;
 use App\Models\PhotoSessionAsset;
+use App\Models\PaymentTransaction;
 use App\Models\VoucherRedemption;
 use Illuminate\Validation\ValidationException;
 use Carbon\Carbon;
@@ -46,6 +47,26 @@ class SessionUploadController extends Controller
             // Serialize daily sequence allocation for this device. Different
             // devices have independent sequences and cannot collide.
             $lockedDevice = Device::whereKey($device->id)->lockForUpdate()->firstOrFail();
+
+            // DOKU-paid sessions must use the same client session UUID created before payment.
+            // Voucher-authorized sessions are intentionally exempt from a payment transaction.
+            if (($request->user()->payment_provider ?: 'midtrans') === 'doku'
+                    && empty($data['voucher_token'])) {
+                $paidTransaction = PaymentTransaction::query()
+                    ->where('user_id', $request->user()->id)
+                    ->where('device_id', $lockedDevice->id)
+                    ->where('client_session_id', $data['client_session_id'])
+                    ->where('status', 'PAID')
+                    ->lockForUpdate()
+                    ->first();
+
+                if (!$paidTransaction) {
+                    throw ValidationException::withMessages([
+                        'payment' => 'Pembayaran DOKU untuk sesi ini belum terkonfirmasi.',
+                    ]);
+                }
+            }
+
             $session = PhotoSession::where('device_id', $lockedDevice->id)
                 ->where('client_session_id', $data['client_session_id'])->lockForUpdate()->first();
 
