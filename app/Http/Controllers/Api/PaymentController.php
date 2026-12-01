@@ -115,7 +115,8 @@ class PaymentController extends Controller
     {
         $transaction = PaymentTransaction::query()->where('public_id', $publicId)
             ->where('user_id', $request->user()->id)->with('paymentAccount')->firstOrFail();
-        if ($transaction->status !== 'PENDING' || $transaction->created_at->gt(now()->subSeconds(60))) {
+        if (!in_array($transaction->status, ['PENDING', 'CREATION_UNKNOWN'], true)
+                || $transaction->created_at->gt(now()->subSeconds(60))) {
             return $this->present($transaction);
         }
 
@@ -126,7 +127,7 @@ class PaymentController extends Controller
             if (in_array($providerStatus, ['SUCCESS', 'EXPIRED', 'CANCELLED'], true)) {
                 DB::transaction(function () use ($transaction, $result, $providerStatus) {
                     $locked = PaymentTransaction::whereKey($transaction->id)->lockForUpdate()->firstOrFail();
-                    if ($locked->status === 'PENDING') {
+                    if (in_array($locked->status, ['PENDING', 'CREATION_UNKNOWN'], true)) {
                         if ($providerStatus === 'SUCCESS') {
                             $locked->status = 'PAID';
                             $locked->paid_at = now();
