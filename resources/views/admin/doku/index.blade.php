@@ -1,41 +1,40 @@
 @extends('layouts.admin')
-@section('title', 'DOKU Checkout')
+@section('title', 'DOKU SNAP QRIS')
 @section('content')
 <style>
-.doku-page{padding:42px 0 80px}.doku-muted{color:#92929b;line-height:1.6}.doku-card{background:#141416;border:1px solid rgba(255,255,255,.09);border-radius:16px;padding:24px;margin:18px 0}.doku-grid{display:grid;grid-template-columns:1fr 1fr;gap:16px}.doku-field{display:flex;flex-direction:column;gap:7px;margin-bottom:15px}.doku-field label{font-size:11px;color:#aaaab2;font-weight:700;letter-spacing:.5px}.doku-field input,.doku-field select{width:100%;background:#0e0e10;border:1px solid #303036;border-radius:9px;color:#fff;padding:12px}.doku-button{border:0;border-radius:9px;background:#fff;color:#111;padding:12px 18px;font-weight:700;cursor:pointer}.doku-alert{padding:13px 16px;border-radius:10px;margin:14px 0}.doku-ok{background:#12351f;color:#c2f0d0}.doku-error{background:#3b1717;color:#ffd0d0}@media(max-width:700px){.doku-grid{grid-template-columns:1fr}}
+.doku-page{padding:42px 0 80px}.doku-muted{color:#92929b;line-height:1.6}.doku-card{background:#141416;border:1px solid rgba(255,255,255,.09);border-radius:16px;padding:24px;margin:18px 0}.doku-grid{display:grid;grid-template-columns:1fr 1fr;gap:16px}.doku-field{display:flex;flex-direction:column;gap:7px;margin-bottom:15px}.doku-field label{font-size:11px;color:#aaaab2;font-weight:700;letter-spacing:.5px}.doku-field input,.doku-field select,.doku-field textarea{width:100%;box-sizing:border-box;background:#0e0e10;border:1px solid #303036;border-radius:9px;color:#fff;padding:12px}.doku-field textarea{min-height:150px;font-family:monospace}.doku-button{border:0;border-radius:9px;background:#fff;color:#111;padding:12px 18px;font-weight:700;cursor:pointer}.doku-alert{padding:13px 16px;border-radius:10px;margin:14px 0}.doku-ok{background:#12351f;color:#c2f0d0}.doku-error{background:#3b1717;color:#ffd0d0}@media(max-width:700px){.doku-grid{grid-template-columns:1fr}}
 </style>
 <div class="doku-page">
-    <h1>DOKU Checkout</h1>
-    <p class="doku-muted">Hubungkan Phomoria Cloud dengan DOKU Hosted Checkout. Integrasi ini menggunakan Client ID dan Secret Key non-SNAP. Credential disimpan terenkripsi di database.</p>
+    <h1>DOKU SNAP QRIS</h1>
+    <p class="doku-muted">Konfigurasi Direct API SNAP. Phomoria Cloud membuat QRIS dinamis dan aplikasi desktop menampilkan QR langsung di popup, tanpa membuka Hosted Checkout atau browser.</p>
     @if(session('success'))<div class="doku-alert doku-ok">{{ session('success') }}</div>@endif
     @if($errors->any())<div class="doku-alert doku-error">{{ $errors->first() }}</div>@endif
 
     <form method="POST" action="{{ route('admin.doku.save') }}" class="doku-card">
         @csrf
         <div class="doku-grid">
-            <div class="doku-field"><label>Nama Konfigurasi</label><input name="name" value="{{ old('name', $account->name ?? 'DOKU Checkout') }}" required></div>
+            <div class="doku-field"><label>Nama Konfigurasi</label><input name="name" value="{{ old('name', $account->name ?? 'DOKU SNAP QRIS') }}" required></div>
             <div class="doku-field"><label>Environment</label><select name="environment"><option value="sandbox" @selected(old('environment', $account->environment ?? 'sandbox') === 'sandbox')>Sandbox</option><option value="production" @selected(old('environment', $account->environment ?? '') === 'production')>Production</option></select></div>
-            <div class="doku-field"><label>Client ID</label><input name="client_id" value="{{ old('client_id', $account->client_id ?? '') }}" required autocomplete="off"></div>
-            <div class="doku-field"><label>Secret Key</label><input type="password" name="client_secret" value="" placeholder="{{ $account && $account->client_secret ? 'Tersimpan — kosongkan untuk mempertahankan' : 'Masukkan Secret Key' }}" autocomplete="new-password" {{ !$account || !$account->client_secret ? 'required' : '' }}></div>
+            <div class="doku-field"><label>Client ID / Client Key</label><input name="client_id" value="{{ old('client_id', $account->client_id ?? '') }}" required autocomplete="off"></div>
+            <div class="doku-field"><label>Client Secret</label><input type="password" name="client_secret" value="" placeholder="{{ $account && $account->client_secret ? 'Tersimpan — kosongkan untuk mempertahankan' : 'Masukkan Client Secret' }}" autocomplete="new-password" {{ !$account || !$account->client_secret ? 'required' : '' }}></div>
+            <div class="doku-field"><label>Merchant ID</label><input name="merchant_id" value="{{ old('merchant_id', $account->merchant_id ?? '') }}" required></div>
+            <div class="doku-field"><label>Terminal ID</label><input name="terminal_id" value="{{ old('terminal_id', $account->terminal_id ?? '') }}" required></div>
+            <div class="doku-field"><label>Postal Code</label><input name="postal_code" value="{{ old('postal_code', $account->postal_code ?? '') }}" required></div>
+            <div class="doku-field"><label>Channel ID</label><select name="channel_id"><option value="H2H" selected>H2H (Host-to-Host)</option></select></div>
         </div>
-        <button class="doku-button" type="submit">Simpan Konfigurasi</button>
-        <p class="doku-muted" style="font-size:12px;margin-top:12px">Merchant ID, Terminal ID, Postal Code, dan Merchant Private Key tidak digunakan oleh DOKU Checkout API ini. Jangan masukkan credential SNAP di sini.</p>
+        <div class="doku-field"><label>Merchant Private Key (PEM)</label><textarea name="merchant_private_key" autocomplete="off" spellcheck="false" placeholder="{{ $account && $account->merchant_private_key ? 'Private Key tersimpan — kosongkan untuk mempertahankan' : '-----BEGIN PRIVATE KEY-----&#10;...&#10;-----END PRIVATE KEY-----' }}" {{ !$account || !$account->merchant_private_key ? 'required' : '' }}></textarea></div>
+        <button class="doku-button" type="submit">Simpan Konfigurasi SNAP</button>
+        <p class="doku-muted" style="font-size:12px;margin-top:12px">Client Secret dan Merchant Private Key disimpan terenkripsi. Saat mengubah konfigurasi, kolom secret yang dikosongkan akan mempertahankan nilai tersimpan. Gunakan kredensial SNAP dari DOKU sesuai environment yang dipilih.</p>
     </form>
 
     <div class="doku-card">
-        <h2>Uji Checkout Sandbox</h2>
-        <p class="doku-muted">Sistem mengambil harga langsung dari session_price perangkat. Setelah transaksi dibuat, halaman uji akan menyediakan tautan menuju Hosted Checkout DOKU.</p>
+        <h2>Uji Generate QRIS Sandbox</h2>
+        <p class="doku-muted">Membuat transaksi QRIS dinamis langsung melalui DOKU SNAP menggunakan harga perangkat. Tes ini membuat transaksi sungguhan pada environment yang dipilih.</p>
         <form method="POST" action="{{ route('admin.doku.test.generate') }}">
             @csrf
             <div class="doku-field"><label>Perangkat</label><select name="device_id" required><option value="">Pilih perangkat</option>@foreach($devices as $device)<option value="{{ $device->id }}">{{ $device->computer_name }} — Rp {{ number_format($device->session_price ?? 0, 0, ',', '.') }}</option>@endforeach</select></div>
-            <button class="doku-button" type="submit">Buat Checkout Sandbox</button>
+            <button class="doku-button" type="submit">Buat QRIS Test</button>
         </form>
-    </div>
-
-    <div class="doku-card">
-        <h3>Notification URL</h3>
-        <p class="doku-muted">Daftarkan URL berikut pada pengaturan Notification URL DOKU Back Office untuk environment yang sesuai:</p>
-        <code>{{ url('/api/webhooks/doku/checkout') }}</code>
     </div>
 </div>
 @endsection
