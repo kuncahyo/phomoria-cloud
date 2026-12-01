@@ -18,8 +18,9 @@ class DokuSnapService
 
     private function baseUrl(): string
     {
-        // This integration intentionally targets live DOKU only.
-        return 'https://api.doku.com';
+        return $this->account->environment === 'production'
+            ? 'https://api.doku.com'
+            : 'https://api-sandbox.doku.com';
     }
 
     private function timestampUtc(): string
