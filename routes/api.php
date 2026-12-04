@@ -30,6 +30,7 @@ Route::middleware("auth:sanctum")->group(function () {
     Route::post("session/reserve", [SessionUploadController::class, "reserve"]);
     Route::post("voucher/authorize-session", [VoucherController::class, "authorizeSession"]);
     Route::post("session/asset", [SessionUploadController::class, "uploadAsset"]);
+    Route::post("session/finalize", [SessionUploadController::class, "finalize"]);
     Route::post("session/upload", [SessionUploadController::class, "upload"]);
     Route::get("device/frames", [DeviceController::class, "frames"]);
     Route::post("device/frames/{frame}", [DeviceController::class, "attachFrame"]);
