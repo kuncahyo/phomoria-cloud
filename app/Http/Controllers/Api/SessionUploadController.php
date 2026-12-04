@@ -23,7 +23,8 @@ class SessionUploadController extends Controller
         $data = $request->validate([
             'device_uuid' => ['required', 'uuid'],
             'client_session_id' => ['required', 'uuid'],
-            'frame_name' => ['required', 'string', 'max:255'],
+            // Older queued sessions may not have frame metadata.
+            'frame_name' => ['nullable', 'string', 'max:255'],
             'assets' => ['required', 'array', 'min:1'],
             'assets.*.asset_key' => ['required', 'string', 'max:100'],
             'assets.*.asset_type' => ['required', 'in:result,gif,live_photo,photo'],
@@ -80,7 +81,7 @@ class SessionUploadController extends Controller
                     'device_id' => $lockedDevice->id,
                     'client_session_id' => $data['client_session_id'],
                     'session_code' => sprintf('%s-%s-%06d', $deviceHash, $now->format('Ymd'), $number),
-                    'frame_name' => $data['frame_name'],
+                    'frame_name' => $data['frame_name'] ?? 'Unknown Frame',
                     'photo_count' => collect($data['assets'])->where('asset_type', 'photo')->count(),
                     'status' => 'UPLOADING',
                     'expired_at' => now()->addDays(30),
@@ -222,6 +223,97 @@ class SessionUploadController extends Controller
         });
 
         return response()->json(['success' => true, 'already_uploaded' => false]);
+    }
+
+    /**
+     * Finalize an incremental upload only after every manifest asset is stored.
+     * Safe to call repeatedly after a lost response or client retry.
+     */
+    public function finalize(Request $request)
+    {
+        $data = $request->validate([
+            'device_uuid' => ['required', 'uuid'],
+            'client_session_id' => ['required', 'uuid'],
+        ]);
+
+        $device = Device::where('device_uuid', $data['device_uuid'])
+            ->where('user_id', $request->user()->id)
+            ->first();
+
+        if (!$device) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Device tidak terdaftar untuk akun ini.',
+            ], 404);
+        }
+
+        $result = DB::transaction(function () use ($device, $data) {
+            $session = PhotoSession::where('device_id', $device->id)
+                ->where('client_session_id', $data['client_session_id'])
+                ->lockForUpdate()
+                ->first();
+
+            if (!$session) {
+                return ['session' => null, 'pending' => [], 'has_assets' => false];
+            }
+
+            $assetsQuery = PhotoSessionAsset::where('photo_session_id', $session->id);
+            $hasAssets = (clone $assetsQuery)->exists();
+            $pending = (clone $assetsQuery)
+                ->where('status', '!=', 'UPLOADED')
+                ->pluck('asset_key')
+                ->values()
+                ->all();
+
+            // Never mark an empty or partially uploaded manifest as complete.
+            if (!$hasAssets || count($pending) > 0) {
+                return ['session' => $session, 'pending' => $pending, 'has_assets' => $hasAssets];
+            }
+
+            $session->status = 'COMPLETED';
+            $session->save();
+
+            // Keep voucher consumption aligned with the existing uploadAsset flow.
+            // The status filter makes this safe when finalize is retried.
+            $redemption = VoucherRedemption::query()
+                ->where('photo_session_id', $session->id)
+                ->where('status', 'authorized')
+                ->lockForUpdate()
+                ->first();
+
+            if ($redemption) {
+                $redemption->status = 'completed';
+                $redemption->completed_at = now();
+                $redemption->save();
+
+                $voucher = $redemption->voucherCode()->lockForUpdate()->first();
+                if ($voucher && $voucher->status === 'active') {
+                    $voucher->status = 'used';
+                    $voucher->save();
+                }
+            }
+
+            return ['session' => $session->fresh(), 'pending' => [], 'has_assets' => true];
+        });
+
+        if (!$result['session']) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Sesi tidak ditemukan.',
+            ], 404);
+        }
+
+        if (!$result['has_assets'] || count($result['pending']) > 0) {
+            return response()->json([
+                'success' => false,
+                'message' => $result['has_assets']
+                    ? 'Masih ada aset sesi yang belum selesai diupload.'
+                    : 'Manifest aset sesi belum tersedia.',
+                'pending_assets' => $result['pending'],
+            ], 409);
+        }
+
+        return $this->successResponse($result['session']);
     }
 
     public function upload(Request $request)
