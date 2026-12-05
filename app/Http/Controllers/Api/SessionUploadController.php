@@ -140,6 +140,112 @@ class SessionUploadController extends Controller
         ]]);
     }
 
+    /**
+     * Register an asset rendered after the initial session reservation.
+     * Repeated registration is safe and never resets an uploaded asset.
+     */
+    public function registerAsset(Request $request)
+    {
+        $data = $request->validate([
+            'device_uuid' => ['required', 'uuid'],
+            'client_session_id' => ['required', 'uuid'],
+            'asset_key' => ['required', 'string', 'max:100'],
+            'asset_type' => ['required', 'in:result,gif,live_photo,photo'],
+            'filename' => ['required', 'string', 'max:255'],
+            'sort_order' => ['required', 'integer', 'min:0'],
+            'size' => ['required', 'integer', 'min:1'],
+        ]);
+
+        // Only a plain filename is accepted; clients cannot register storage paths.
+        if (basename($data['filename']) !== $data['filename']
+            || in_array($data['filename'], ['.', '..'], true)) {
+            throw ValidationException::withMessages([
+                'filename' => 'Nama file aset tidak valid.',
+            ]);
+        }
+
+        $device = Device::where('device_uuid', $data['device_uuid'])
+            ->where('user_id', $request->user()->id)
+            ->first();
+
+        if (!$device) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Device tidak terdaftar untuk akun ini.',
+            ], 404);
+        }
+
+        $result = DB::transaction(function () use ($device, $data) {
+            // Lock the session to serialize concurrent registrations for this session.
+            $session = PhotoSession::where('device_id', $device->id)
+                ->where('client_session_id', $data['client_session_id'])
+                ->lockForUpdate()
+                ->first();
+
+            if (!$session) {
+                return ['error' => 'Sesi tidak ditemukan.', 'status' => 404];
+            }
+
+            $asset = PhotoSessionAsset::where('photo_session_id', $session->id)
+                ->where('asset_key', $data['asset_key'])
+                ->lockForUpdate()
+                ->first();
+
+            if ($asset) {
+                // A repeated request may only refer to the same logical asset.
+                $sameMetadata = $asset->asset_type === $data['asset_type']
+                    && $asset->filename === $data['filename']
+                    && (int) $asset->sort_order === (int) $data['sort_order']
+                    && ($asset->expected_size === null
+                        || (int) $asset->expected_size === (int) $data['size']);
+
+                if (!$sameMetadata) {
+                    return [
+                        'error' => 'Metadata aset tidak cocok dengan registrasi sebelumnya.',
+                        'status' => 409,
+                    ];
+                }
+
+                if ($asset->expected_size === null) {
+                    $asset->expected_size = $data['size'];
+                    $asset->save();
+                }
+
+                return ['already_uploaded' => $asset->status === 'UPLOADED'];
+            }
+
+            PhotoSessionAsset::create([
+                'photo_session_id' => $session->id,
+                'asset_key' => $data['asset_key'],
+                'asset_type' => $data['asset_type'],
+                'filename' => $data['filename'],
+                'sort_order' => $data['sort_order'],
+                'expected_size' => $data['size'],
+                'status' => 'PENDING',
+            ]);
+
+            // An incremental asset means this session is not complete yet.
+            if ($session->status === 'COMPLETED') {
+                $session->status = 'UPLOADING';
+                $session->save();
+            }
+
+            return ['already_uploaded' => false];
+        });
+
+        if (isset($result['error'])) {
+            return response()->json([
+                'success' => false,
+                'message' => $result['error'],
+            ], $result['status']);
+        }
+
+        return response()->json([
+            'success' => true,
+            'already_uploaded' => $result['already_uploaded'],
+        ]);
+    }
+
     public function uploadAsset(Request $request)
     {
         $data = $request->validate([
