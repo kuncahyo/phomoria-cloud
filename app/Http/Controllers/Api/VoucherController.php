@@ -1,15 +1,14 @@
 <?php
 
-namespace App\Http\Controllers\Api;
+namespace App\\Http\\Controllers\\Api;
 
-use App\Http\Controllers\Controller;
-use App\Models\Device;
-use App\Models\PhotoSession;
-use App\Models\VoucherCode;
-use App\Models\VoucherRedemption;
-use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Str;
+use App\\Http\\Controllers\\Controller;
+use App\\Models\\Device;
+use App\\Models\\PhotoSession;
+use App\\Models\\VoucherCode;
+use Illuminate\\Http\\Request;
+use Illuminate\\Support\\Facades\\DB;
+use Illuminate\\Support\\Str;
 
 class VoucherController extends Controller
 {
@@ -67,13 +66,16 @@ class VoucherController extends Controller
                 return ['error' => 'voucher'];
             }
 
+            $isSecret = $voucher->status === 'secret';
             $voucher->redemptions()->create([
                 'user_id' => $user->id,
                 'device_id' => $device->id,
                 'session_token_hash' => hash('sha256', $plainToken),
                 'status' => 'authorized',
-                // Snapshot the paid voucher value at authorization time. Secret vouchers are internal/free.
-                'amount' => $voucher->status === 'secret' ? 0 : (int) ($device->session_price ?? 0),
+                // Keep the base QRIS price as a historical snapshot.
+                'amount' => (int) ($device->session_price ?? 0),
+                // Copy the discount so later voucher edits cannot change past sessions.
+                'discount_percent' => $isSecret ? 100 : (int) $voucher->discount_percent,
                 'voucher_type' => $voucher->status,
                 'expires_at' => now()->addHours(4),
             ]);
