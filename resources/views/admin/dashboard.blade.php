@@ -5,7 +5,7 @@
 @section('styles')
 <style>
 :root{--ink:#142b3d;--muted:#71808c;--green:#39977f;--blue:#397fa2;--line:#e8edf1;--panel:#fff}
-body{background:#f3f6f9;color:var(--ink)}.admin-content{width:min(1440px,calc(100% - 56px));padding:34px 0 60px}
+body{background:#071c2d;color:var(--ink)}.admin-content{width:min(1440px,calc(100% - 56px));padding:34px 0 60px}
 .dashboard-head{display:flex;justify-content:space-between;align-items:flex-start;gap:20px;margin-bottom:22px}.eyebrow{font-size:11px;font-weight:800;letter-spacing:2px;color:var(--green);text-transform:uppercase}.dashboard-head h1{margin:6px 0 4px;font-size:30px;letter-spacing:-.8px}.subtitle{margin:0;color:var(--muted);font-size:13px}.profile{font-size:12px;color:#425767;text-align:right}
 .filters{display:flex;align-items:end;gap:12px;flex-wrap:wrap;padding:16px 18px;background:#fff;border:1px solid var(--line);border-radius:15px;margin-bottom:16px;box-shadow:0 4px 18px #19344a08}.filter-field{display:grid;gap:6px;min-width:150px}.filter-field label{font-size:11px;font-weight:700;color:#657582}.filter-field select{height:40px;padding:0 12px;border:1px solid #dfe6eb;border-radius:9px;background:#fff;color:var(--ink);min-width:150px}.filter-button{height:40px;padding:0 16px;border:0;border-radius:9px;background:#e6f3ef;color:#267b67;font-weight:700;cursor:pointer}.updated{margin-left:auto;color:#80909b;font-size:11px;align-self:center}
 .kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:13px;margin-bottom:16px}.kpi{background:#fff;border:1px solid var(--line);border-radius:14px;padding:17px 18px;box-shadow:0 4px 18px #19344a08;min-width:0}.kpi-top{display:flex;justify-content:space-between;align-items:center;color:#6d7c87;font-size:12px}.kpi-icon{width:32px;height:32px;display:grid;place-items:center;border-radius:10px;background:#edf5f3;color:var(--green);font-size:16px}.kpi-value{margin:10px 0 5px;font-size:25px;font-weight:800;letter-spacing:-.7px;color:#142b3d}.kpi-note{font-size:11px;color:#8a98a2}.positive{color:#299273}.negative{color:#c05c5c}
@@ -115,4 +115,5 @@ document.addEventListener('DOMContentLoaded', function () {
         });
     }
 });
+</script>
 @endsection
