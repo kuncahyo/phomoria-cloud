@@ -9,6 +9,7 @@ use App\Http\Controllers\Admin\DevicePricingController;
 use App\Http\Controllers\Admin\DokuPaymentController;
 use App\Http\Controllers\Admin\VoucherAdminController;
 use App\Http\Controllers\Admin\DashboardController;
+use App\Http\Controllers\Admin\ReportController;
 
 Route::get('/', function () {
     return view('welcome');
@@ -80,6 +81,14 @@ Route::post(
 Route::middleware('auth')->group(function () {
 
     Route::get('/admin', [DashboardController::class, 'index'])->name('admin');
+
+    Route::get('/admin/reports', [ReportController::class, 'index'])->name('admin.reports.index');
+    Route::get('/admin/reports/export', [ReportController::class, 'export'])->name('admin.reports.export');
+    Route::get('/admin/reports/create', [ReportController::class, 'create'])->name('admin.reports.create');
+    Route::post('/admin/reports', [ReportController::class, 'store'])->name('admin.reports.store');
+    Route::get('/admin/reports/{record}/edit', [ReportController::class, 'edit'])->name('admin.reports.edit');
+    Route::put('/admin/reports/{record}', [ReportController::class, 'update'])->name('admin.reports.update');
+    Route::delete('/admin/reports/{record}', [ReportController::class, 'destroy'])->name('admin.reports.destroy');
 
     Route::get(
         '/admin/devices/pricing',
