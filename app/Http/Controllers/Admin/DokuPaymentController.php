@@ -98,7 +98,8 @@ class DokuPaymentController extends Controller
 
         $account->save();
 
-        return back()->with('success', 'Konfigurasi DOKU SNAP QRIS tersimpan. Secret dan private key dienkripsi dan tidak ditampilkan kembali.');
+        return redirect()->route('admin.doku.index', ['environment' => $account->environment])
+            ->with('success', 'Konfigurasi DOKU SNAP QRIS tersimpan. Secret dan private key dienkripsi dan tidak ditampilkan kembali.');
     }
 
     public function testGenerate(Request $request)
