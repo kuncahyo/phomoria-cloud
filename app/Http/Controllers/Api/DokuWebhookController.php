@@ -60,7 +60,9 @@ class DokuWebhookController extends Controller
         $status = strtoupper((string) data_get($payload, 'transaction.status', ''));
         $amount = (int) round((float) data_get($payload, 'order.amount', 0));
         $transaction = PaymentTransaction::query()->where('merchant_reference', $invoice)
-            ->where('payment_account_id', $account->id)->first();
+            ->where('payment_account_id', $account->id)
+            ->whereNotNull('checkout_url')
+            ->first();
 
         if (!$transaction) {
             $log->update(['processing_status' => 'IGNORED_NO_TRANSACTION']);

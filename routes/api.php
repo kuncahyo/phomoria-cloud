@@ -29,7 +29,9 @@ Route::middleware("auth:sanctum")->group(function () {
     Route::put("device/price", [DeviceController::class, "updatePrice"]);
     Route::post("session/reserve", [SessionUploadController::class, "reserve"]);
     Route::post("voucher/authorize-session", [VoucherController::class, "authorizeSession"]);
+    Route::post("session/asset/register", [SessionUploadController::class, "registerAsset"]);
     Route::post("session/asset", [SessionUploadController::class, "uploadAsset"]);
+    Route::post("session/finalize", [SessionUploadController::class, "finalize"]);
     Route::post("session/upload", [SessionUploadController::class, "upload"]);
     Route::get("device/frames", [DeviceController::class, "frames"]);
     Route::post("device/frames/{frame}", [DeviceController::class, "attachFrame"]);
@@ -44,7 +46,9 @@ Route::middleware("auth:sanctum")->group(function () {
     Route::post('/payments', [PaymentController::class, 'store']);
     Route::get('/payments/{publicId}', [PaymentController::class, 'show']);
     Route::post('/payments/{publicId}/refresh', [PaymentController::class, 'refresh'])
-        ->middleware('throttle:1,1');
+        ->middleware('throttle:6,1');
+    Route::post('/payments/{publicId}/cancel', [PaymentController::class, 'cancel'])
+        ->middleware('throttle:6,1');
 });
 
 // Webhook DOKU publik, tanpa auth:sanctum.
