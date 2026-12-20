@@ -50,7 +50,7 @@
                 <select id="device_id" name="device_id" onchange="this.form.submit()">
                     @foreach ($devices as $item)
                         <option value="{{ $item->id }}" @selected($device && $device->id === $item->id)>
-                            {{ $item->computer_name }}@if(filled($item->report_alias)) (Alias: {{ $item->report_alias }})@endif @if($item->device_uuid) — {{ $item->device_uuid }} @endif
+                            {{ $item->computer_name }}@if(filled($item->report_alias)) ({{ $item->report_alias }})@endif @if($item->device_uuid) — {{ $item->device_uuid }} @endif
                         </option>
                     @endforeach
                 </select>
