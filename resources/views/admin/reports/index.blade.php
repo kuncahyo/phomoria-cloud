@@ -58,7 +58,7 @@
                             <button class="btn secondary" type="submit">Simpan</button>
                         </form>
                     </td><td>Rp {{ number_format($device->report_revenue,0,',','.') }}</td><td>{{ number_format($device->report_print_count,0,',','.') }}</td><td>Rp {{ number_format($device->report_paper_cost,0,',','.') }}</td><td><strong style="color:{{ $device->report_net_after_paper >= 0 ? '#23856e' : '#c04444' }}">Rp {{ number_format($device->report_net_after_paper,0,',','.') }}</strong></td></tr>
-            @empty<tr><td colspan="5" class="empty">Belum ada perangkat pada filter ini.</td></tr>@endforelse
+            @empty<tr><td colspan="6" class="empty">Belum ada perangkat pada filter ini.</td></tr>@endforelse
             </tbody></table>
         </div>
     </section>
@@ -79,21 +79,25 @@
                     <td>{{ $redemption->photoSession?->session_code ?? $redemption->voucherCode?->code ?? '—' }}</td>
                     <td><span class="pill {{ $redemption->voucher_type === 'secret' ? 'off' : '' }}">{{ $redemption->voucher_type === 'secret' ? 'Voucher Secret' : 'Voucher' }}</span></td>
                     <td>Rp {{ number_format($redemption->amount,0,',','.') }}</td>
+                    <td>{{ $discount }}%</td>
+                    <td><strong>Rp {{ number_format($voucherRevenueValue,0,',','.') }}</strong></td>
                     <td>
                         @if($redemption->voucher_type === 'active')
-                            <form method="POST" action="{{ route('admin.reports.vouchers.discount', $redemption) }}" style="display:flex;gap:5px;align-items:center">
-                                @csrf @method('PUT')
-                                <input type="hidden" name="user_id" value="{{ $selectedUserId }}"><input type="hidden" name="device_id" value="{{ $deviceId }}"><input type="hidden" name="start_date" value="{{ $start->toDateString() }}"><input type="hidden" name="end_date" value="{{ $end->toDateString() }}">
-                                <input type="number" name="discount_percent" min="0" max="100" step="1" value="{{ $discount }}" style="width:65px;height:30px;border:1px solid #dfe6eb;border-radius:7px;padding:0 6px">
-                                <span>%</span>
-                                <button class="btn secondary" type="submit">Simpan</button>
-                            </form>
+                            <details>
+                                <summary style="cursor:pointer;color:#267b67;font-weight:700">Voucher</summary>
+                                <form method="POST" action="{{ route('admin.reports.vouchers.discount', $redemption) }}" style="display:flex;gap:5px;align-items:center;padding-top:8px">
+                                    @csrf @method('PUT')
+                                    <input type="hidden" name="user_id" value="{{ $selectedUserId }}"><input type="hidden" name="device_id" value="{{ $deviceId }}"><input type="hidden" name="start_date" value="{{ $start->toDateString() }}"><input type="hidden" name="end_date" value="{{ $end->toDateString() }}">
+                                    <label style="font-size:10px">Ubah rincian voucher</label>
+                                    <input type="number" name="discount_percent" min="0" max="100" step="1" value="{{ $discount }}" style="width:65px;height:30px;border:1px solid #dfe6eb;border-radius:7px;padding:0 6px">
+                                    <span>%</span>
+                                    <button class="btn secondary" type="submit">Simpan</button>
+                                </form>
+                            </details>
                         @else
-                            100%
+                            —
                         @endif
                     </td>
-                    <td><strong>Rp {{ number_format($voucherRevenueValue,0,',','.') }}</strong></td>
-                    <td>{{ $redemption->voucher_type === 'active' ? 'Ubah rincian voucher' : '—' }}</td>
                 </tr>
             @empty<tr><td colspan="9" class="empty">Belum ada transaksi voucher pada periode ini.</td>@endforelse
             </tbody></table>
