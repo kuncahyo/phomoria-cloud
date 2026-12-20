@@ -112,6 +112,8 @@ class DashboardController extends Controller
             return $device;
         })->sortByDesc('period_revenue')->take(8)->values();
 
+        $revenueDevices = $topDevices->filter(fn (Device $device) => $device->period_revenue > 0)->values();
+
         $recentPayments = (clone $transactions)->with('device')
             ->whereBetween('created_at', [$start, $end])->latest()->limit(8)->get()
             ->map(fn ($item) => (object) ['device' => $item->device, 'amount' => $item->amount, 'status' => $item->status, 'created_at' => $item->created_at, 'source' => 'payment']);
@@ -148,6 +150,7 @@ class DashboardController extends Controller
             'sessionSeries' => $sessionSeries,
             'revenueSeries' => $revenueSeries,
             'topDevices' => $topDevices,
+            'revenueDevices' => $revenueDevices,
             'recentTransactions' => $recentTransactions,
             'recentSessions' => $recentSessions,
         ]);
