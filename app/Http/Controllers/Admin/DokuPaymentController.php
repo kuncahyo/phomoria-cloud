@@ -13,18 +13,25 @@ use Throwable;
 
 class DokuPaymentController extends Controller
 {
-    private function account(Request $request): ?PaymentAccount
+    private function account(Request $request, string $environment): ?PaymentAccount
     {
         return PaymentAccount::query()
             ->where('user_id', $request->user()->id)
             ->where('provider', 'doku')
+            ->where('environment', $environment)
             ->first();
     }
 
     public function index(Request $request)
     {
+        $environment = old('environment', $request->query('environment', 'sandbox'));
+        if (!in_array($environment, ['sandbox', 'production'], true)) {
+            $environment = 'sandbox';
+        }
+
         return view('admin.doku.index', [
-            'account' => $this->account($request),
+            'environment' => $environment,
+            'account' => $this->account($request, $environment),
             'devices' => $request->user()->devices()->orderBy('computer_name')->get(),
         ]);
     }
@@ -41,7 +48,7 @@ class DokuPaymentController extends Controller
             'postal_code' => ['required', 'string', 'max:16'],
         ]);
 
-        $account = $this->account($request)
+        $account = $this->account($request, $data['environment'])
             ?? new PaymentAccount(['user_id' => $request->user()->id, 'provider' => 'doku']);
 
         $secret = trim((string) ($data['client_secret'] ?? ''));
@@ -96,17 +103,20 @@ class DokuPaymentController extends Controller
 
     public function testGenerate(Request $request)
     {
-        $data = $request->validate(['device_id' => ['required', 'integer']]);
+        $data = $request->validate([
+            'device_id' => ['required', 'integer'],
+            'environment' => ['required', 'in:sandbox,production'],
+        ]);
         $device = $request->user()->devices()->whereKey($data['device_id'])->firstOrFail();
         if (!$device->session_price || $device->session_price < 1) {
-            return back()->withErrors(['device_id' => 'Harga sesi perangkat belum ditentukan.']);
+            return back()->withErrors(['device_id' => 'Harga sesi perangkat belum ditentukan.'])->withInput(['environment' => $data['environment']]);
         }
 
-        $account = $this->account($request);
+        $account = $this->account($request, $data['environment']);
         if (!$account || !$account->is_active
             || !$account->client_secret || !$account->merchant_private_key
             || !$account->merchant_id || !$account->terminal_id || !$account->postal_code) {
-            return back()->withErrors(['device_id' => 'Konfigurasi DOKU SNAP QRIS belum lengkap.']);
+            return back()->withErrors(['device_id' => 'Konfigurasi DOKU SNAP QRIS untuk environment '.strtoupper($data['environment']).' belum lengkap.'])->withInput(['environment' => $data['environment']]);
         }
 
         $invoice = 'PHOTEST' . now()->format('ymdHis') . strtoupper(Str::random(6));
@@ -148,7 +158,7 @@ class DokuPaymentController extends Controller
             $transaction->update(['status' => 'CREATION_UNKNOWN']);
             return back()->withErrors([
                 'device_id' => 'DOKU SNAP tidak mengonfirmasi pembuatan QRIS. Periksa log dan status DOKU sebelum mencoba ulang.',
-            ]);
+            ])->withInput(['environment' => $data['environment']]);
         }
     }
 
