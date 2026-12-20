@@ -428,7 +428,7 @@ class ReportController extends Controller
             foreach ($rows as $row) {
                 $xml .= '<Row>';
                 foreach ($row as $value) {
-                    $type = is_int($value) || is_float($value) || (is_string($value) && $value !== '' && is_numeric($value))
+                    $type = is_int($value) || is_float($value)
                         ? 'Number' : 'String';
                     $xml .= '<Cell><Data ss:Type="' . $type . '">' . $xmlEscape($value) . '</Data></Cell>';
                 }
