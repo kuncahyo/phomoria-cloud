@@ -28,6 +28,12 @@
         <div class="field"><label>Perangkat</label><select name="device_id"><option value="">Semua perangkat</option>@foreach($devices as $device)<option value="{{ $device->id }}" @selected((string)$deviceId===(string)$device->id)>{{ $device->computer_name }}</option>@endforeach</select></div>
         <div class="field"><label>Dari tanggal</label><input type="date" name="start_date" value="{{ $start->toDateString() }}"></div>
         <div class="field"><label>Sampai tanggal</label><input type="date" name="end_date" value="{{ $end->toDateString() }}"></div>
+        <div class="field"><label>Jenis transaksi</label><select name="transaction_type">
+            <option value="all" @selected($transactionType === 'all')>Semua transaksi</option>
+            <option value="qris" @selected($transactionType === 'qris')>QRIS</option>
+            <option value="voucher" @selected($transactionType === 'voucher')>Voucher</option>
+            <option value="voucher_secret" @selected($transactionType === 'voucher_secret')>Voucher Secret</option>
+        </select></div>
         <button class="btn" type="submit">Terapkan</button><a class="btn secondary" href="{{ route('admin.reports.index') }}">Reset</a>
     </form>
 
@@ -64,32 +70,42 @@
     </section>
 
     <section class="panel table-panel" style="margin-bottom:15px">
-        <div class="table-head"><div><h3 style="margin:0;color:#1a3448;font-size:14px">Transaksi Voucher</h3><p style="margin:4px 0 0;color:#84919b;font-size:11px">Diskon pada redemption dapat diubah tanpa mengubah voucher asal atau transaksi lainnya.</p></div></div>
+        <div class="table-head">
+            <div><h3 style="margin:0;color:#1a3448;font-size:14px">Detail Transaksi Sesi</h3>
+                <p style="margin:4px 0 0;color:#84919b;font-size:11px">Satu baris untuk setiap transaksi QRIS, Voucher, atau Voucher Secret. Biaya cetak dihitung terpisah berdasarkan sesi agar tidak menggandakan pendapatan.</p>
+            </div>
+            <span class="pill">{{ number_format($transactionRows->count()) }} transaksi</span>
+        </div>
         <div class="table-scroll">
-            <table><thead><tr><th>Waktu</th><th>Perangkat</th><th>Alias</th><th>Sesi</th><th>Jenis</th><th>Harga Dasar</th><th>Diskon</th><th>Pendapatan</th><th>Aksi</th></tr></thead><tbody>
-            @forelse($voucherRedemptions as $redemption)
-                @php
-                    $discount = $redemption->voucher_type === 'secret' ? 100 : (int) $redemption->discount_percent;
-                    $voucherRevenueValue = $redemption->voucher_type === 'secret' ? 0 : (int) round($redemption->amount * (100 - $discount) / 100);
-                @endphp
+            <table><thead><tr>
+                <th>Waktu Transaksi</th><th>Perangkat</th><th>Alias</th><th>Nama Sesi</th><th>Jenis Transaksi</th>
+                <th>Harga Dasar</th><th>Diskon</th><th>Pendapatan</th><th>Jumlah Cetak</th><th>Biaya Cetak</th><th>Aksi</th>
+            </tr></thead><tbody>
+            @forelse($transactionRows as $row)
                 <tr>
-                    <td>{{ $redemption->completed_at?->format('d M Y H:i') ?? '—' }}</td>
-                    <td>{{ $redemption->device?->computer_name ?? '—' }}</td>
-                    <td>{{ $redemption->device?->report_alias ?: '—' }}</td>
-                    <td>{{ $redemption->photoSession?->session_code ?? $redemption->voucherCode?->code ?? '—' }}</td>
-                    <td><span class="pill {{ $redemption->voucher_type === 'secret' ? 'off' : '' }}">{{ $redemption->voucher_type === 'secret' ? 'Voucher Secret' : 'Voucher' }}</span></td>
-                    <td>Rp {{ number_format($redemption->amount,0,',','.') }}</td>
-                    <td>{{ $discount }}%</td>
-                    <td><strong>Rp {{ number_format($voucherRevenueValue,0,',','.') }}</strong></td>
+                    <td>{{ $row->sort_time?->format('d M Y H:i') ?? '—' }}</td>
+                    <td>{{ $row->device?->computer_name ?? '—' }}</td>
+                    <td>{{ $row->device?->report_alias ?: '—' }}</td>
+                    <td title="{{ $row->session_code }}">{{ $row->session_name }}</td>
+                    <td><span class="pill {{ $row->type === 'Voucher Secret' ? 'off' : '' }}">{{ $row->type }}</span></td>
+                    <td>Rp {{ number_format($row->base_amount,0,',','.') }}</td>
+                    <td>{{ $row->discount_percent }}%</td>
+                    <td><strong>Rp {{ number_format($row->revenue,0,',','.') }}</strong></td>
+                    <td>{{ number_format($row->print_quantity,0,',','.') }}</td>
+                    <td>Rp {{ number_format($row->print_cost,0,',','.') }}</td>
                     <td>
-                        @if($redemption->voucher_type === 'active')
+                        @if($row->voucher_redemption)
                             <details>
                                 <summary style="cursor:pointer;color:#267b67;font-weight:700">Voucher</summary>
-                                <form method="POST" action="{{ route('admin.reports.vouchers.discount', $redemption) }}" style="display:flex;gap:5px;align-items:center;padding-top:8px">
+                                <form method="POST" action="{{ route('admin.reports.vouchers.discount', $row->voucher_redemption) }}" style="display:flex;gap:5px;align-items:center;padding-top:8px">
                                     @csrf @method('PUT')
-                                    <input type="hidden" name="user_id" value="{{ $selectedUserId }}"><input type="hidden" name="device_id" value="{{ $deviceId }}"><input type="hidden" name="start_date" value="{{ $start->toDateString() }}"><input type="hidden" name="end_date" value="{{ $end->toDateString() }}">
+                                    <input type="hidden" name="user_id" value="{{ $selectedUserId }}">
+                                    <input type="hidden" name="device_id" value="{{ $deviceId }}">
+                                    <input type="hidden" name="start_date" value="{{ $start->toDateString() }}">
+                                    <input type="hidden" name="end_date" value="{{ $end->toDateString() }}">
+                                    <input type="hidden" name="transaction_type" value="{{ $transactionType }}">
                                     <label style="font-size:10px">Ubah rincian voucher</label>
-                                    <input type="number" name="discount_percent" min="0" max="100" step="1" value="{{ $discount }}" style="width:65px;height:30px;border:1px solid #dfe6eb;border-radius:7px;padding:0 6px">
+                                    <input type="number" name="discount_percent" min="0" max="100" step="1" value="{{ $row->discount_percent }}" style="width:65px;height:30px;border:1px solid #dfe6eb;border-radius:7px;padding:0 6px">
                                     <span>%</span>
                                     <button class="btn secondary" type="submit">Simpan</button>
                                 </form>
@@ -99,7 +115,9 @@
                         @endif
                     </td>
                 </tr>
-            @empty<tr><td colspan="9" class="empty">Belum ada transaksi voucher pada periode ini.</td>@endforelse
+            @empty
+                <tr><td colspan="11" class="empty">Belum ada transaksi pada periode dan filter yang dipilih.</td></tr>
+            @endforelse
             </tbody></table>
         </div>
     </section>
