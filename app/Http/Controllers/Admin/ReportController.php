@@ -119,6 +119,12 @@ class ReportController extends Controller
             ->whereBetween('created_at', [$start, $end])
             ->latest()->paginate(20)->withQueryString();
 
+        $voucherRedemptions = (clone $vouchers)
+            ->with(['device', 'photoSession', 'voucherCode'])
+            ->latest('completed_at')
+            ->limit(100)
+            ->get();
+
         return [
             'start' => $start,
             'end' => $end,
@@ -132,6 +138,7 @@ class ReportController extends Controller
             'bestHour' => $hourly,
             'devicePerformance' => $devicePerformance,
             'records' => $records,
+            'voucherRedemptions' => $voucherRedemptions,
             'devices' => Device::query()->when($userId, fn ($q) => $q->where('user_id', $userId))
                 ->orderBy('computer_name')->get(),
             'users' => $request->user()->isSuperAdmin() ? User::orderBy('name')->get(['id', 'name']) : collect(),
