@@ -28,6 +28,7 @@ class Device extends Model
     {
         return [
             'session_price' => 'integer',
+            'last_online' => 'datetime',
         ];
     }
 
