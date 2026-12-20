@@ -27,7 +27,7 @@
             <div class="field"><label>Waktu Cetak</label><input type="datetime-local" name="printed_at" id="printed-at" value="{{ old('printed_at', $record->printed_at?->format('Y-m-d\TH:i')) }}"><span class="hint">Kosongkan jika belum dicetak.</span>@error('printed_at')<span class="error">{{ $message }}</span>@enderror</div>
         </div>
         <div class="field"><label>Catatan (opsional)</label><textarea name="note" maxlength="500" placeholder="Contoh: cetak ulang, input manual, koreksi data">{{ old('note', $record->note) }}</textarea>@error('note')<span class="error">{{ $message }}</span>@enderror</div>
-        <div class="actions"><button class="btn" type="submit">{{ $editing ? 'Simpan Perubahan' : 'Tambah Data' }}</button><a class="btn secondary" href="{{ route('admin.reports.index') }}">Kembali</a></div>
+        <div class="actions"><button class="btn" type="submit">{{ $editing ? 'Simpan Perubahan' : 'Tambah Data' }}</button><a class="btn secondary" href="{{ route('admin.reports.index', request()->only(['user_id','device_id','start_date','end_date','transaction_type'])) }}">Kembali</a></div>
     </form>
 </div>
 @endsection
