@@ -1,11 +1,11 @@
 <?php
 
-namespace App\\Http\\Controllers\\Admin;
+namespace App\Http\Controllers\Admin;
 
-use App\\Http\\Controllers\\Controller;
-use App\\Models\\VoucherCode;
-use Illuminate\\Http\\Request;
-use Illuminate\\Support\\Str;
+use App\Http\Controllers\Controller;
+use App\Models\VoucherCode;
+use Illuminate\Http\Request;
+use Illuminate\Support\Str;
 
 class VoucherAdminController extends Controller
 {
