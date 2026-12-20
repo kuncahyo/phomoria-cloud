@@ -119,7 +119,11 @@ class ReportController extends Controller
             ->whereBetween('created_at', [$start, $end])
             ->latest()->paginate(20)->withQueryString();
 
-        $voucherRedemptions = (clone $vouchers)
+        $voucherRedemptions = VoucherRedemption::query()
+            ->where('status', 'completed')
+            ->whereBetween('completed_at', [$start, $end])
+            ->when($userId, fn ($q) => $q->where('user_id', $userId))
+            ->when($deviceId, fn ($q) => $q->where('device_id', $deviceId))
             ->with(['device', 'photoSession', 'voucherCode'])
             ->latest('completed_at')
             ->limit(100)
