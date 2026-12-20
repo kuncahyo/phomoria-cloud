@@ -19,6 +19,12 @@ return new class extends Migration
         Schema::table('devices', function (Blueprint $table) {
             $table->string('report_alias', 100)->nullable()->after('computer_name');
         });
+
+        // Existing secret vouchers are always free.
+        \\Illuminate\\Support\\Facades\\DB::table('voucher_codes')
+            ->where('status', 'secret')
+            ->update(['discount_percent' => 100]);
+
     }
 
     public function down(): void
