@@ -38,7 +38,7 @@ body{background:#050609;color:#eef2f6}.admin-content{width:min(1440px,calc(100% 
 
 <section class="kpis">
     <article class="kpi"><div class="kpi-top">Total Pendapatan <span class="kpi-icon">↗</span></div><div class="kpi-value">{{ $money($revenue) }}</div><div class="kpi-note">{{ $growthLabel }}</div></article>
-    <article class="kpi"><div class="kpi-top">Total Sesi <span class="kpi-icon">▣</span></div><div class="kpi-value">{{ number_format($sessionCount,0,',','.') }}</div><div class="kpi-note">{{ number_format($previousSessions,0,',','.') }} sesi pada periode sebelumnya</div></article>
+    <article class="kpi"><div class="kpi-top">Total Sesi <span class="kpi-icon">▣</span></div><div class="kpi-value">{{ number_format($sessionCount,0,',','.') }}</div><div class="kpi-note">{{ number_format($previousSessions,0,',','.') }} sesi pada periode sebelumnya · {{ number_format($secretVoucherCount,0,',','.') }} voucher secret</div></article>
     <article class="kpi"><div class="kpi-top">Perangkat Aktif <span class="kpi-icon">⌘</span></div><div class="kpi-value">{{ $onlineCount }} / {{ $deviceCount }}</div><div class="kpi-note">Online dalam 10 menit terakhir</div></article>
     <article class="kpi"><div class="kpi-top">Foto Dihasilkan <span class="kpi-icon">▧</span></div><div class="kpi-value">{{ number_format($photoCount,0,',','.') }}</div><div class="kpi-note">Foto pada periode terpilih</div></article>
 </section>
@@ -75,7 +75,7 @@ body{background:#050609;color:#eef2f6}.admin-content{width:min(1440px,calc(100% 
         @if($recentTransactions->isEmpty())<div class="empty">Belum ada transaksi pada periode ini.</div>@else
         <div class="table-scroll"><table><thead><tr><th>Perangkat</th><th>Nominal</th><th>Status</th><th>Waktu</th></tr></thead><tbody>
         @foreach($recentTransactions as $transaction)
-        <tr><td>{{ $transaction->device?->computer_name ?? '—' }}</td><td class="{{ $transaction->status==='PAID' ? 'money' : '' }}">{{ $money($transaction->amount) }}</td><td><span class="status-pill {{ $transaction->status==='PAID' ? '' : (in_array($transaction->status,['PENDING','CREATING','CREATION_UNKNOWN']) ? 'pending' : 'failed') }}">{{ $transaction->status }}</span></td><td>{{ $transaction->created_at->format('d M H:i') }}</td></tr>
+        <tr><td>{{ $transaction->device?->computer_name ?? '—' }}</td><td class="{{ ($transaction->status==='PAID' || $transaction->status==='VOUCHER') ? 'money' : '' }}">{{ $money($transaction->amount) }}</td><td><span class="status-pill {{ in_array($transaction->status,['PAID','VOUCHER']) ? '' : (in_array($transaction->status,['PENDING','CREATING','CREATION_UNKNOWN']) ? 'pending' : 'failed') }}">{{ $transaction->status }}</span></td><td>{{ $transaction->created_at->format('d M H:i') }}</td></tr>
         @endforeach
         </tbody></table></div>@endif
     </article>
