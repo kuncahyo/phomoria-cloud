@@ -8,6 +8,7 @@ use App\Models\PaymentTransaction;
 use App\Models\Photo;
 use App\Models\PhotoSession;
 use App\Models\User;
+use App\Models\VoucherRedemption;
 use Carbon\Carbon;
 use Carbon\CarbonPeriod;
 use Illuminate\Database\Eloquent\Builder;
@@ -51,6 +52,7 @@ class DashboardController extends Controller
 
         $sessions = $scope(PhotoSession::query());
         $transactions = $scope(PaymentTransaction::query());
+        $voucherRedemptions = $scope(VoucherRedemption::query());
         $devices = $scope(Device::query());
         $photos = Photo::query()->whereHas('session', function (Builder $query) use ($selectedUserId) {
             if ($selectedUserId) $query->where('user_id', $selectedUserId);
@@ -58,17 +60,26 @@ class DashboardController extends Controller
 
         $sessionCount = (clone $sessions)->whereBetween('created_at', [$start, $end])->count();
         $previousSessions = (clone $sessions)->whereBetween('created_at', [$previousStart, $previousEnd])->count();
-        $revenue = (clone $transactions)->where('status', 'PAID')->whereBetween('paid_at', [$start, $end])->sum('amount');
-        $previousRevenue = (clone $transactions)->where('status', 'PAID')->whereBetween('paid_at', [$previousStart, $previousEnd])->sum('amount');
+        $revenue = (clone $transactions)->where('status', 'PAID')->whereBetween('paid_at', [$start, $end])->sum('amount')
+            + (clone $voucherRedemptions)->where('status', 'completed')->where('voucher_type', 'active')->whereBetween('completed_at', [$start, $end])->sum('amount');
+        $previousRevenue = (clone $transactions)->where('status', 'PAID')->whereBetween('paid_at', [$previousStart, $previousEnd])->sum('amount')
+            + (clone $voucherRedemptions)->where('status', 'completed')->where('voucher_type', 'active')->whereBetween('completed_at', [$previousStart, $previousEnd])->sum('amount');
+        $secretVoucherCount = (clone $voucherRedemptions)->where('status', 'completed')->where('voucher_type', 'secret')->whereBetween('completed_at', [$start, $end])->count();
         $photoCount = (clone $photos)->whereBetween('photos.created_at', [$start, $end])->count();
         $deviceCount = (clone $devices)->count();
         $onlineCount = (clone $devices)->where('status', 'ACTIVE')->where('last_online', '>=', now()->subMinutes(10))->count();
 
         $sessionTrend = (clone $sessions)->selectRaw('DATE(created_at) as day, COUNT(*) as total')
             ->whereBetween('created_at', [$start, $end])->groupByRaw('DATE(created_at)')->pluck('total', 'day');
-        $revenueTrend = (clone $transactions)->selectRaw('DATE(paid_at) as day, SUM(amount) as total')
+        $paymentRevenueTrend = (clone $transactions)->selectRaw('DATE(paid_at) as day, SUM(amount) as total')
             ->where('status', 'PAID')->whereBetween('paid_at', [$start, $end])->whereNotNull('paid_at')
             ->groupByRaw('DATE(paid_at)')->pluck('total', 'day');
+        $voucherRevenueTrend = (clone $voucherRedemptions)->selectRaw('DATE(completed_at) as day, SUM(amount) as total')
+            ->where('status', 'completed')->where('voucher_type', 'active')->whereBetween('completed_at', [$start, $end])
+            ->whereNotNull('completed_at')->groupByRaw('DATE(completed_at)')->pluck('total', 'day');
+        $revenueTrend = [];
+        foreach ($paymentRevenueTrend as $day => $amount) $revenueTrend[$day] = (int) $amount;
+        foreach ($voucherRevenueTrend as $day => $amount) $revenueTrend[$day] = ($revenueTrend[$day] ?? 0) + (int) $amount;
 
         $labels = [];
         $sessionSeries = [];
@@ -82,9 +93,15 @@ class DashboardController extends Controller
 
         $deviceSessions = (clone $sessions)->selectRaw('device_id, COUNT(*) as sessions')
             ->whereBetween('created_at', [$start, $end])->groupBy('device_id')->pluck('sessions', 'device_id');
-        $deviceRevenue = (clone $transactions)->selectRaw('device_id, SUM(amount) as revenue')
+        $paymentDeviceRevenue = (clone $transactions)->selectRaw('device_id, SUM(amount) as revenue')
             ->where('status', 'PAID')->whereBetween('paid_at', [$start, $end])
             ->groupBy('device_id')->pluck('revenue', 'device_id');
+        $voucherDeviceRevenue = (clone $voucherRedemptions)->selectRaw('device_id, SUM(amount) as revenue')
+            ->where('status', 'completed')->where('voucher_type', 'active')->whereBetween('completed_at', [$start, $end])
+            ->groupBy('device_id')->pluck('revenue', 'device_id');
+        $deviceRevenue = [];
+        foreach ($paymentDeviceRevenue as $deviceId => $amount) $deviceRevenue[$deviceId] = (int) $amount;
+        foreach ($voucherDeviceRevenue as $deviceId => $amount) $deviceRevenue[$deviceId] = ($deviceRevenue[$deviceId] ?? 0) + (int) $amount;
 
         $topDevices = (clone $devices)->get()->map(function (Device $device) use ($deviceSessions, $deviceRevenue) {
             $device->period_sessions = (int) ($deviceSessions[$device->id] ?? 0);
@@ -95,9 +112,14 @@ class DashboardController extends Controller
             return $device;
         })->sortByDesc('period_revenue')->take(8)->values();
 
-        $recentTransactions = (clone $transactions)->with('device')
-            ->whereBetween('created_at', [$start, $end])
-            ->latest()->limit(8)->get();
+        $recentPayments = (clone $transactions)->with('device')
+            ->whereBetween('created_at', [$start, $end])->latest()->limit(8)->get()
+            ->map(fn ($item) => (object) ['device' => $item->device, 'amount' => $item->amount, 'status' => $item->status, 'created_at' => $item->created_at, 'source' => 'payment']);
+        $recentVouchers = (clone $voucherRedemptions)->with('device')
+            ->where('status', 'completed')->whereBetween('completed_at', [$start, $end])
+            ->latest('completed_at')->limit(8)->get()
+            ->map(fn ($item) => (object) ['device' => $item->device, 'amount' => $item->amount, 'status' => $item->voucher_type === 'secret' ? 'SECRET' : 'VOUCHER', 'created_at' => $item->completed_at, 'source' => 'voucher']);
+        $recentTransactions = $recentPayments->concat($recentVouchers)->sortByDesc('created_at')->take(8)->values();
         $recentSessions = (clone $sessions)->with('device')
             ->whereBetween('created_at', [$start, $end])
             ->latest()->limit(8)->get();
@@ -115,6 +137,7 @@ class DashboardController extends Controller
             'isSuperAdmin' => $user->isSuperAdmin(),
             'sessionCount' => $sessionCount,
             'previousSessions' => $previousSessions,
+            'secretVoucherCount' => $secretVoucherCount,
             'revenue' => (int) $revenue,
             'previousRevenue' => (int) $previousRevenue,
             'photoCount' => $photoCount,
