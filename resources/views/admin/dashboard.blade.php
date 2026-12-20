@@ -51,7 +51,7 @@ body{background:#050609;color:#eef2f6}.admin-content{width:min(1440px,calc(100% 
     <article class="panel">
         <div class="panel-head"><div><div class="panel-title">Kontribusi Perangkat</div><div class="panel-sub">Peringkat berdasarkan pendapatan periode ini</div></div></div>
         @if($topDevices->isEmpty())<div class="empty">Belum ada data perangkat.</div>@else
-        <div class="chart-wrap" style="height:210px;margin-bottom:18px"><canvas id="deviceContributionChart"></canvas></div><div class="device-list">
+        @if($revenueDevices->isNotEmpty())<div class="chart-wrap" style="height:250px;min-height:250px;margin-bottom:18px;display:flex;align-items:center;justify-content:center"><canvas id="deviceContributionChart" style="max-width:280px;max-height:240px"></canvas></div>@else<div class="empty">Belum ada pendapatan pada periode ini.</div>@endif<div class="device-list">
             @php $maxRevenue = max(1, (int) $topDevices->max('period_revenue')); @endphp
             @foreach($topDevices as $device)
             <div class="device-row"><div class="device-name">{{ $device->computer_name }}</div><div class="device-value">{{ $money($device->period_revenue) }}</div><div class="bar-track"><div class="bar-fill" style="width:{{ min(100, $device->period_revenue / $maxRevenue * 100) }}%"></div></div><div class="device-meta">{{ number_format($device->period_sessions,0,',','.') }} sesi</div><div class="device-meta" style="text-align:right">{{ $device->is_online ? 'Online' : 'Offline' }}</div></div>
@@ -108,10 +108,10 @@ document.addEventListener('DOMContentLoaded', function () {
         new Chart(deviceCanvas, {
             type:'doughnut',
             data:{
-                labels:@json($topDevices->pluck('computer_name')->values()),
-                datasets:[{data:@json($topDevices->pluck('period_revenue')->values()),backgroundColor:['#39977f','#397fa2','#e39a54','#8274b8','#59a7a0','#d36f72','#7b91a2','#b6a16c'],borderWidth:3,borderColor:'#fff',hoverOffset:7}]
+                labels:@json($revenueDevices->pluck('computer_name')->values()),
+                datasets:[{data:@json($revenueDevices->pluck('period_revenue')->values()),backgroundColor:['#39977f','#397fa2','#e39a54','#8274b8','#59a7a0','#d36f72','#7b91a2','#b6a16c'],borderWidth:3,borderColor:'#fff',hoverOffset:7}]
             },
-            options:{responsive:true,maintainAspectRatio:false,cutout:'68%',plugins:{legend:{position:'bottom',labels:{usePointStyle:true,boxWidth:7,padding:12,color:'#71808c',font:{size:10}}},tooltip:{callbacks:{label:function(ctx){return ctx.label+': Rp '+new Intl.NumberFormat('id-ID').format(ctx.raw)}}}}}
+            options:{responsive:true,maintainAspectRatio:false,cutout:'68%',aspectRatio:1,plugins:{legend:{position:'bottom',labels:{usePointStyle:true,boxWidth:7,padding:12,color:'#71808c',font:{size:10}}},tooltip:{callbacks:{label:function(ctx){return ctx.label+': Rp '+new Intl.NumberFormat('id-ID').format(ctx.raw)}}}}}
         });
     }
 });
