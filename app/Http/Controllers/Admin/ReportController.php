@@ -119,15 +119,94 @@ class ReportController extends Controller
             ->whereBetween('created_at', [$start, $end])
             ->latest()->paginate(20)->withQueryString();
 
-        $voucherRedemptions = VoucherRedemption::query()
+        // Build one normalized row per paid QRIS transaction or completed voucher redemption.
+        // Print records are aggregated separately by session to avoid multiplying revenue on joins.
+        $transactionType = $request->input('transaction_type', 'all');
+        abort_unless(in_array($transactionType, ['all', 'qris', 'voucher', 'voucher_secret'], true), 422);
+
+        $paidTransactions = (clone $payments)->with('device')->orderByDesc('paid_at')->get();
+        $completedRedemptions = VoucherRedemption::query()
             ->where('status', 'completed')
             ->whereBetween('completed_at', [$start, $end])
             ->when($userId, fn ($q) => $q->where('user_id', $userId))
             ->when($deviceId, fn ($q) => $q->where('device_id', $deviceId))
             ->with(['device', 'photoSession', 'voucherCode'])
-            ->latest('completed_at')
-            ->limit(100)
             ->get();
+
+        $clientSessionIds = $paidTransactions->pluck('client_session_id')->filter()->unique()->values();
+        $deviceIds = $paidTransactions->pluck('device_id')->filter()->unique()->values();
+        $matchedSessions = PhotoSession::query()
+            ->whereIn('device_id', $deviceIds)
+            ->whereIn('client_session_id', $clientSessionIds)
+            ->get()
+            ->keyBy(fn ($session) => $session->device_id . ':' . $session->client_session_id);
+
+        $allSessionIds = $matchedSessions->pluck('id')
+            ->merge($completedRedemptions->pluck('photo_session_id'))
+            ->filter()->unique()->values();
+        $printCostsBySession = PrintRecord::query()
+            ->where('status', 'printed')
+            ->whereBetween('printed_at', [$start, $end])
+            ->whereIn('photo_session_id', $allSessionIds)
+            ->selectRaw('photo_session_id, SUM(quantity) as quantity, SUM(quantity * paper_cost_per_print) as cost')
+            ->groupBy('photo_session_id')
+            ->get()->keyBy('photo_session_id');
+
+        $transactionRows = collect();
+
+        if (in_array($transactionType, ['all', 'qris'], true)) {
+            foreach ($paidTransactions as $payment) {
+                $session = $payment->client_session_id
+                    ? $matchedSessions->get($payment->device_id . ':' . $payment->client_session_id)
+                    : null;
+                $print = $session ? $printCostsBySession->get($session->id) : null;
+                $transactionRows->push((object) [
+                    'id' => 'qris-' . $payment->id,
+                    'sort_time' => $payment->paid_at ?? $payment->created_at,
+                    'device' => $payment->device,
+                    'session_name' => $session?->frame_name ?: ($session?->session_code ?? $payment->description ?? '—'),
+                    'session_code' => $session?->session_code,
+                    'type' => 'QRIS',
+                    'base_amount' => (int) $payment->amount,
+                    'discount_percent' => 0,
+                    'revenue' => (int) $payment->amount,
+                    'print_quantity' => (int) ($print->quantity ?? 0),
+                    'print_cost' => (int) ($print->cost ?? 0),
+                    'voucher_redemption' => null,
+                ]);
+            }
+        }
+
+        if (in_array($transactionType, ['all', 'voucher', 'voucher_secret'], true)) {
+            foreach ($completedRedemptions as $redemption) {
+                $isSecret = $redemption->voucher_type === 'secret';
+                if ($transactionType === 'voucher' && $isSecret) continue;
+                if ($transactionType === 'voucher_secret' && !$isSecret) continue;
+
+                $discount = $isSecret ? 100 : (int) $redemption->discount_percent;
+                $print = $redemption->photo_session_id
+                    ? $printCostsBySession->get($redemption->photo_session_id)
+                    : null;
+
+                $transactionRows->push((object) [
+                    'id' => 'voucher-' . $redemption->id,
+                    'sort_time' => $redemption->completed_at ?? $redemption->created_at,
+                    'device' => $redemption->device,
+                    'session_name' => $redemption->photoSession?->frame_name
+                        ?: ($redemption->photoSession?->session_code ?? $redemption->voucherCode?->code ?? '—'),
+                    'session_code' => $redemption->photoSession?->session_code,
+                    'type' => $isSecret ? 'Voucher Secret' : 'Voucher',
+                    'base_amount' => (int) $redemption->amount,
+                    'discount_percent' => $discount,
+                    'revenue' => $isSecret ? 0 : (int) round($redemption->amount * (100 - $discount) / 100),
+                    'print_quantity' => (int) ($print->quantity ?? 0),
+                    'print_cost' => (int) ($print->cost ?? 0),
+                    'voucher_redemption' => $isSecret ? null : $redemption,
+                ]);
+            }
+        }
+
+        $transactionRows = $transactionRows->sortByDesc('sort_time')->values();
 
         return [
             'start' => $start,
@@ -142,7 +221,8 @@ class ReportController extends Controller
             'bestHour' => $hourly,
             'devicePerformance' => $devicePerformance,
             'records' => $records,
-            'voucherRedemptions' => $voucherRedemptions,
+            'transactionRows' => $transactionRows,
+            'transactionType' => $transactionType,
             'devices' => Device::query()->when($userId, fn ($q) => $q->where('user_id', $userId))
                 ->orderBy('computer_name')->get(),
             'users' => $request->user()->isSuperAdmin() ? User::orderBy('name')->get(['id', 'name']) : collect(),
