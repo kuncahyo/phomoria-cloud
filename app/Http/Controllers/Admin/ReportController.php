@@ -144,6 +144,12 @@ class ReportController extends Controller
         $allSessionIds = $matchedSessions->pluck('id')
             ->merge($completedRedemptions->pluck('photo_session_id'))
             ->filter()->unique()->values();
+        $sessionPrintRecords = PrintRecord::query()
+            ->with('creator')
+            ->whereIn('photo_session_id', $allSessionIds)
+            ->orderByDesc('created_at')
+            ->get()
+            ->groupBy('photo_session_id');
         $printCostsBySession = PrintRecord::query()
             ->where('status', 'printed')
             ->whereBetween('printed_at', [$start, $end])
@@ -166,6 +172,8 @@ class ReportController extends Controller
                     'device' => $payment->device,
                     'session_name' => $session?->frame_name ?: ($session?->session_code ?? $payment->description ?? '—'),
                     'session_code' => $session?->session_code,
+                    'photo_session_id' => $session?->id,
+                    'print_records' => $session ? ($sessionPrintRecords->get($session->id) ?? collect()) : collect(),
                     'type' => 'QRIS',
                     'base_amount' => (int) $payment->amount,
                     'discount_percent' => 0,
@@ -195,6 +203,8 @@ class ReportController extends Controller
                     'session_name' => $redemption->photoSession?->frame_name
                         ?: ($redemption->photoSession?->session_code ?? $redemption->voucherCode?->code ?? '—'),
                     'session_code' => $redemption->photoSession?->session_code,
+                    'photo_session_id' => $redemption->photo_session_id,
+                    'print_records' => $redemption->photo_session_id ? ($sessionPrintRecords->get($redemption->photo_session_id) ?? collect()) : collect(),
                     'type' => $isSecret ? 'Voucher Secret' : 'Voucher',
                     'base_amount' => (int) $redemption->amount,
                     'discount_percent' => $discount,
@@ -243,7 +253,11 @@ class ReportController extends Controller
         $users = $request->user()->isSuperAdmin() ? User::orderBy('name')->get(['id', 'name']) : collect();
         $devices = Device::query()->when($userId, fn ($q) => $q->where('user_id', $userId))->orderBy('computer_name')->get();
         return view('admin.reports.form', [
-            'record' => new PrintRecord(['quantity' => 1, 'paper_cost_per_print' => 1000, 'status' => 'printed', 'printed_at' => now()]),
+            'record' => new PrintRecord([
+                'device_id' => $request->integer('device_id') ?: null,
+                'photo_session_id' => $request->integer('photo_session_id') ?: null,
+                'quantity' => 1, 'paper_cost_per_print' => 1000, 'status' => 'printed', 'printed_at' => now(),
+            ]),
             'devices' => $devices, 'users' => $users, 'selectedUserId' => $userId,
             'isSuperAdmin' => $request->user()->isSuperAdmin(), 'editing' => false,
         ]);
@@ -343,41 +357,102 @@ class ReportController extends Controller
     public function export(Request $request): StreamedResponse
     {
         $data = $this->reportData($request);
-        $records = PrintRecord::query()->with('device')
+        $transactions = $data['transactionRows'];
+        $records = PrintRecord::query()->with(['device', 'photoSession', 'creator'])
             ->whereBetween('created_at', [$data['start'], $data['end']])
             ->when($data['selectedUserId'], fn ($q) => $q->where('user_id', $data['selectedUserId']))
             ->when($data['deviceId'], fn ($q) => $q->where('device_id', $data['deviceId']))
             ->orderBy('created_at')->get();
 
-        $filename = 'laporan-phomoria-' . $data['start']->format('Ymd') . '-' . $data['end']->format('Ymd') . '.csv';
-        return response()->streamDownload(function () use ($records, $data) {
-            $out = fopen('php://output', 'w');
-            fwrite($out, "\xEF\xBB\xBF");
-            fputcsv($out, ['LAPORAN BISNIS PHOMORIA']);
-            fputcsv($out, ['Periode', $data['start']->format('d-m-Y'), 's.d.', $data['end']->format('d-m-Y')]);
-            fputcsv($out, []);
-            fputcsv($out, ['Ringkasan', 'Nilai']);
-            fputcsv($out, ['Pendapatan pembayaran', $data['paymentRevenue']]);
-            fputcsv($out, ['Pendapatan voucher', $data['voucherRevenue']]);
-            fputcsv($out, ['Total pendapatan', $data['revenue']]);
-            fputcsv($out, ['Jumlah cetak berhasil', $data['printCount']]);
-            fputcsv($out, ['Biaya kertas', $data['paperCost']]);
-            fputcsv($out, ['Pendapatan setelah biaya kertas', $data['netAfterPaper']]);
-            fputcsv($out, []);
-            fputcsv($out, ['Tanggal input', 'Perangkat', 'Jumlah cetak', 'Biaya per lembar', 'Status', 'Waktu cetak', 'Catatan']);
-            foreach ($records as $record) {
-                fputcsv($out, [
-                    $record->created_at?->format('d-m-Y H:i'),
-                    $record->device?->computer_name ?? '-',
-                    $record->quantity,
-                    $record->paper_cost_per_print,
-                    $record->status === 'printed' ? 'Sudah Print' : 'Belum Print',
-                    $record->printed_at?->format('d-m-Y H:i') ?? '-',
-                    $record->note,
-                ]);
+        $sheets = [
+            'Ringkasan' => [
+                ['LAPORAN BISNIS PHOMORIA'],
+                ['Periode', $data['start']->format('d-m-Y') . ' s.d. ' . $data['end']->format('d-m-Y')],
+                [],
+                ['Metrik', 'Nilai'],
+                ['Pendapatan QRIS', $data['paymentRevenue']],
+                ['Pendapatan Voucher', $data['voucherRevenue']],
+                ['Total Pendapatan', $data['revenue']],
+                ['Jumlah Cetak Berhasil', $data['printCount']],
+                ['Biaya Kertas', $data['paperCost']],
+                ['Pendapatan Setelah Biaya Kertas', $data['netAfterPaper']],
+            ],
+            'Detail Transaksi' => [[
+                'Waktu Transaksi', 'Perangkat', 'Alias', 'Nama Sesi', 'Kode Sesi',
+                'Jenis Transaksi', 'Harga Dasar', 'Diskon (%)', 'Pendapatan',
+                'Jumlah Cetak', 'Biaya Cetak (Rp)',
+            ]],
+            'Detail Cetak' => [[
+                'Waktu Input', 'Perangkat', 'Alias', 'Nama Sesi', 'ID Sesi',
+                'Jumlah Lembar', 'Biaya per Lembar (Rp)', 'Total Biaya (Rp)',
+                'Status', 'Waktu Cetak', 'Diinput Oleh', 'Catatan',
+            ]],
+        ];
+
+        foreach ($transactions as $row) {
+            $sheets['Detail Transaksi'][] = [
+                $row->sort_time?->format('d-m-Y H:i') ?? '',
+                $row->device?->computer_name ?? '',
+                $row->device?->report_alias ?? '',
+                $row->session_name,
+                $row->session_code ?? '',
+                $row->type,
+                $row->base_amount,
+                $row->discount_percent,
+                $row->revenue,
+                $row->print_quantity,
+                $row->print_cost,
+            ];
+        }
+
+        foreach ($records as $record) {
+            $sheets['Detail Cetak'][] = [
+                $record->created_at?->format('d-m-Y H:i') ?? '',
+                $record->device?->computer_name ?? '',
+                $record->device?->report_alias ?? '',
+                $record->photoSession?->frame_name ?? $record->photoSession?->session_code ?? '',
+                $record->photo_session_id ?? '',
+                $record->quantity,
+                $record->paper_cost_per_print,
+                $record->status === 'printed' ? $record->quantity * $record->paper_cost_per_print : 0,
+                $record->status === 'printed' ? 'Sudah Print' : 'Belum Print',
+                $record->printed_at?->format('d-m-Y H:i') ?? '',
+                $record->creator?->name ?? '',
+                $record->note ?? '',
+            ];
+        }
+
+        $xmlEscape = static fn ($value) => htmlspecialchars((string) ($value ?? ''), ENT_XML1 | ENT_COMPAT, 'UTF-8');
+        $worksheetXml = static function (array $rows) use ($xmlEscape): string {
+            $xml = '<Table>';
+            foreach ($rows as $row) {
+                $xml .= '<Row>';
+                foreach ($row as $value) {
+                    $type = is_int($value) || is_float($value) || (is_string($value) && $value !== '' && is_numeric($value))
+                        ? 'Number' : 'String';
+                    $xml .= '<Cell><Data ss:Type="' . $type . '">' . $xmlEscape($value) . '</Data></Cell>';
+                }
+                $xml .= '</Row>';
             }
-            fclose($out);
-        }, $filename, ['Content-Type' => 'text/csv; charset=UTF-8']);
+            return $xml . '</Table>';
+        };
+
+        $filename = 'laporan-phomoria-' . $data['start']->format('Ymd') . '-' . $data['end']->format('Ymd') . '.xls';
+        return response()->streamDownload(function () use ($sheets, $worksheetXml) {
+            echo '<?xml version="1.0" encoding="UTF-8"?>';
+            echo '<?mso-application progid="Excel.Sheet"?>';
+            echo '<Workbook xmlns="urn:schemas-microsoft-com:office:spreadsheet" '
+                . 'xmlns:o="urn:schemas-microsoft-com:office:office" '
+                . 'xmlns:x="urn:schemas-microsoft-com:office:excel" '
+                . 'xmlns:ss="urn:schemas-microsoft-com:office:spreadsheet" '
+                . 'xmlns:html="http://www.w3.org/TR/REC-html40">';
+            foreach ($sheets as $name => $rows) {
+                echo '<Worksheet ss:Name="' . htmlspecialchars($name, ENT_XML1 | ENT_COMPAT, 'UTF-8') . '">';
+                echo $worksheetXml($rows);
+                echo '</Worksheet>';
+            }
+            echo '</Workbook>';
+        }, $filename, ['Content-Type' => 'application/vnd.ms-excel; charset=UTF-8']);
     }
 
     public function updateDeviceAlias(Request $request, Device $device)
