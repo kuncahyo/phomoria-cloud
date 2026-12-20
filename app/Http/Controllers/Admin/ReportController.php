@@ -288,4 +288,40 @@ class ReportController extends Controller
             fclose($out);
         }, $filename, ['Content-Type' => 'text/csv; charset=UTF-8']);
     }
+
+    public function updateDeviceAlias(Request $request, Device $device)
+    {
+        abort_unless($request->user()->isSuperAdmin() || $device->user_id === $request->user()->id, 403);
+
+        $data = $request->validate([
+            'report_alias' => ['nullable', 'string', 'max:100'],
+        ]);
+
+        $device->report_alias = filled($data['report_alias'] ?? null)
+            ? trim($data['report_alias'])
+            : null;
+        $device->save();
+
+        return redirect()->route('admin.reports.index', $request->only([
+            'user_id', 'device_id', 'start_date', 'end_date',
+        ]))->with('success', 'Alias perangkat berhasil diperbarui.');
+    }
+
+    public function updateVoucherDiscount(Request $request, VoucherRedemption $redemption)
+    {
+        abort_unless($request->user()->isSuperAdmin() || $redemption->user_id === $request->user()->id, 403);
+        abort_unless($redemption->voucher_type === 'active', 422, 'Voucher Secret tidak dapat diubah melalui rincian voucher.');
+
+        $data = $request->validate([
+            'discount_percent' => ['required', 'integer', 'between:0,100'],
+        ]);
+
+        $redemption->discount_percent = (int) $data['discount_percent'];
+        $redemption->save();
+
+        return redirect()->route('admin.reports.index', $request->only([
+            'user_id', 'device_id', 'start_date', 'end_date',
+        ]))->with('success', 'Diskon voucher pada transaksi ini berhasil diperbarui.');
+    }
+
 }
