@@ -13,6 +13,8 @@ class VoucherRedemption extends Model
         'device_id',
         'session_token_hash',
         'status',
+        'amount',
+        'voucher_type',
         'expires_at',
         'completed_at',
     ];
@@ -20,6 +22,7 @@ class VoucherRedemption extends Model
     protected $casts = [
         'expires_at' => 'datetime',
         'completed_at' => 'datetime',
+        'amount' => 'integer',
     ];
 
     public function voucherCode(): BelongsTo
