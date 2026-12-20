@@ -72,6 +72,9 @@ class VoucherController extends Controller
                 'device_id' => $device->id,
                 'session_token_hash' => hash('sha256', $plainToken),
                 'status' => 'authorized',
+                // Snapshot the paid voucher value at authorization time. Secret vouchers are internal/free.
+                'amount' => $voucher->status === 'secret' ? 0 : (int) ($device->session_price ?? 0),
+                'voucher_type' => $voucher->status,
                 'expires_at' => now()->addHours(4),
             ]);
 
