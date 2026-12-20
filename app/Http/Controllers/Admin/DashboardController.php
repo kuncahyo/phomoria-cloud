@@ -12,6 +12,7 @@ use App\Models\VoucherRedemption;
 use Carbon\Carbon;
 use Carbon\CarbonPeriod;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Http\Request;
 
 class DashboardController extends Controller
@@ -66,9 +67,9 @@ class DashboardController extends Controller
         $sessionCount = (clone $sessions)->whereBetween('created_at', [$start, $end])->count();
         $previousSessions = (clone $sessions)->whereBetween('created_at', [$previousStart, $previousEnd])->count();
         $revenue = (clone $transactions)->where('status', 'PAID')->whereBetween('paid_at', [$start, $end])->sum('amount')
-            + (clone $voucherRedemptions)->where('status', 'completed')->where('voucher_type', 'active')->whereBetween('completed_at', [$start, $end])->sum('amount');
+            + (clone $voucherRedemptions)->where('status', 'completed')->where('voucher_type', 'active')->whereBetween('completed_at', [$start, $end])->sum(DB::raw('ROUND(amount * (100 - COALESCE(discount_percent, 0)) / 100)'));
         $previousRevenue = (clone $transactions)->where('status', 'PAID')->whereBetween('paid_at', [$previousStart, $previousEnd])->sum('amount')
-            + (clone $voucherRedemptions)->where('status', 'completed')->where('voucher_type', 'active')->whereBetween('completed_at', [$previousStart, $previousEnd])->sum('amount');
+            + (clone $voucherRedemptions)->where('status', 'completed')->where('voucher_type', 'active')->whereBetween('completed_at', [$previousStart, $previousEnd])->sum(DB::raw('ROUND(amount * (100 - COALESCE(discount_percent, 0)) / 100)'));
         $secretVoucherCount = (clone $voucherRedemptions)->where('status', 'completed')->where('voucher_type', 'secret')->whereBetween('completed_at', [$start, $end])->count();
         $photoCount = (clone $photos)->whereBetween('photos.created_at', [$start, $end])->count();
         $deviceCount = (clone $devices)->count();
@@ -79,7 +80,7 @@ class DashboardController extends Controller
         $paymentRevenueTrend = (clone $transactions)->selectRaw('DATE(paid_at) as day, SUM(amount) as total')
             ->where('status', 'PAID')->whereBetween('paid_at', [$start, $end])->whereNotNull('paid_at')
             ->groupByRaw('DATE(paid_at)')->pluck('total', 'day');
-        $voucherRevenueTrend = (clone $voucherRedemptions)->selectRaw('DATE(completed_at) as day, SUM(amount) as total')
+        $voucherRevenueTrend = (clone $voucherRedemptions)->selectRaw('DATE(completed_at) as day, SUM(ROUND(amount * (100 - COALESCE(discount_percent, 0)) / 100)) as total')
             ->where('status', 'completed')->where('voucher_type', 'active')->whereBetween('completed_at', [$start, $end])
             ->whereNotNull('completed_at')->groupByRaw('DATE(completed_at)')->pluck('total', 'day');
         $revenueTrend = [];
@@ -98,7 +99,7 @@ class DashboardController extends Controller
 
         $deviceSessions = (clone $sessions)->selectRaw('device_id, COUNT(*) as sessions')
             ->whereBetween('created_at', [$start, $end])->groupBy('device_id')->pluck('sessions', 'device_id');
-        $paymentDeviceRevenue = (clone $transactions)->selectRaw('device_id, SUM(amount) as revenue')
+        $paymentDeviceRevenue = (clone $transactions)->selectRaw('device_id, SUM(ROUND(amount * (100 - COALESCE(discount_percent, 0)) / 100)) as revenue')
             ->where('status', 'PAID')->whereBetween('paid_at', [$start, $end])
             ->groupBy('device_id')->pluck('revenue', 'device_id');
         $voucherDeviceRevenue = (clone $voucherRedemptions)->selectRaw('device_id, SUM(amount) as revenue')
@@ -131,7 +132,15 @@ class DashboardController extends Controller
             ->map(fn ($item) => (object) ['device' => $item->device, 'amount' => $item->amount, 'status' => $item->status, 'created_at' => $item->created_at, 'source' => 'payment']);
         $recentVouchers = $recentVouchersQuery
             ->latest('completed_at')->limit(8)->get()
-            ->map(fn ($item) => (object) ['device' => $item->device, 'amount' => $item->amount, 'status' => $item->voucher_type === 'secret' ? 'SECRET' : 'VOUCHER', 'created_at' => $item->completed_at, 'source' => 'voucher']);
+            ->map(fn ($item) => (object) [
+                'device' => $item->device,
+                'amount' => $item->voucher_type === 'secret'
+                    ? 0
+                    : (int) round($item->amount * (100 - (int) ($item->discount_percent ?? 0)) / 100),
+                'status' => $item->voucher_type === 'secret' ? 'SECRET' : 'VOUCHER',
+                'created_at' => $item->completed_at,
+                'source' => 'voucher',
+            ]);
         $recentTransactions = $recentPayments->concat($recentVouchers)->sortByDesc('created_at')->take(8)->values();
         $recentSessions = (clone $sessions)->with('device')
             ->whereBetween('created_at', [$start, $end])
