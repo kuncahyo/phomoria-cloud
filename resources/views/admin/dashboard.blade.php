@@ -31,6 +31,7 @@ body{background:#050609;color:#eef2f6}.admin-content{width:min(1440px,calc(100% 
     @if($isSuperAdmin)
     <div class="filter-field"><label for="user_id">Bisnis / Akun</label><select id="user_id" name="user_id"><option value="">Semua bisnis</option>@foreach($users as $account)<option value="{{ $account->id }}" @selected((string)$selectedUserId===(string)$account->id)>{{ $account->name }}</option>@endforeach</select></div>
     @endif
+    <div class="filter-field"><label for="device_id">Perangkat (Transaksi Terbaru)</label><select id="device_id" name="device_id"><option value="">Semua perangkat</option>@foreach($availableDevices as $device)<option value="{{ $device->id }}" @selected((string)$selectedDeviceId===(string)$device->id)>{{ $device->computer_name }}@if(filled($device->report_alias)) ({{ $device->report_alias }})@endif</option>@endforeach</select></div>
     <button class="filter-button" type="submit">Terapkan Filter</button>
     <a class="filter-button" href="{{ route('admin') }}" style="display:inline-flex;align-items:center;text-decoration:none">Reset</a>
     <div class="updated">Data diperbarui {{ now()->format('d M Y, H:i') }}</div>
@@ -54,7 +55,7 @@ body{background:#050609;color:#eef2f6}.admin-content{width:min(1440px,calc(100% 
         @if($revenueDevices->isNotEmpty())<div class="chart-wrap" style="height:250px;min-height:250px;margin-bottom:18px;display:flex;align-items:center;justify-content:center"><canvas id="deviceContributionChart" style="max-width:280px;max-height:240px"></canvas></div>@else<div class="empty">Belum ada pendapatan pada periode ini.</div>@endif<div class="device-list">
             @php $maxRevenue = max(1, (int) $topDevices->max('period_revenue')); @endphp
             @foreach($topDevices as $device)
-            <div class="device-row"><div class="device-name">{{ $device->computer_name }}@if(filled($device->report_alias))<div class="device-meta">Alias: {{ $device->report_alias }}</div>@endif</div><div class="device-value">{{ $money($device->period_revenue) }}</div><div class="bar-track"><div class="bar-fill" style="width:{{ min(100, $device->period_revenue / $maxRevenue * 100) }}%"></div></div><div class="device-meta">{{ number_format($device->period_sessions,0,',','.') }} sesi</div><div class="device-meta" style="text-align:right">{{ $device->is_online ? 'Online' : 'Offline' }}</div></div>
+            <div class="device-row"><div class="device-name">{{ $device->computer_name }}@if(filled($device->report_alias))<div class="device-meta">{{ $device->report_alias }}</div>@endif</div><div class="device-value">{{ $money($device->period_revenue) }}</div><div class="bar-track"><div class="bar-fill" style="width:{{ min(100, $device->period_revenue / $maxRevenue * 100) }}%"></div></div><div class="device-meta">{{ number_format($device->period_sessions,0,',','.') }} sesi</div><div class="device-meta" style="text-align:right">{{ $device->is_online ? 'Online' : 'Offline' }}</div></div>
             @endforeach
         </div>@endif
     </article>
@@ -67,7 +68,7 @@ body{background:#050609;color:#eef2f6}.admin-content{width:min(1440px,calc(100% 
         <div class="status-line"><span><i class="status-dot offline"></i>Offline / tidak aktif</span><strong>{{ max(0,$deviceCount-$onlineCount) }}</strong></div>
         @if($topDevices->isNotEmpty())
         <div class="table-scroll"><table><thead><tr><th>Perangkat</th><th>Aktivitas terakhir</th><th>Status</th></tr></thead><tbody>
-        @foreach($topDevices as $device)<tr><td>{{ $device->computer_name }}@if(filled($device->report_alias))<div class="device-meta">Alias: {{ $device->report_alias }}</div>@endif</td><td>{{ $device->last_online ? $device->last_online->diffForHumans() : 'Belum pernah online' }}</td><td><span class="status-pill {{ $device->is_online ? '' : 'failed' }}">{{ $device->is_online ? 'Online' : 'Offline' }}</span></td></tr>@endforeach
+        @foreach($topDevices as $device)<tr><td>{{ $device->computer_name }}@if(filled($device->report_alias))<div class="device-meta">{{ $device->report_alias }}</div>@endif</td><td>{{ $device->last_online ? $device->last_online->diffForHumans() : 'Belum pernah online' }}</td><td><span class="status-pill {{ $device->is_online ? '' : 'failed' }}">{{ $device->is_online ? 'Online' : 'Offline' }}</span></td></tr>@endforeach
         </tbody></table></div>@endif
     </article>
     <article class="panel">
@@ -75,7 +76,7 @@ body{background:#050609;color:#eef2f6}.admin-content{width:min(1440px,calc(100% 
         @if($recentTransactions->isEmpty())<div class="empty">Belum ada transaksi pada periode ini.</div>@else
         <div class="table-scroll"><table><thead><tr><th>Perangkat</th><th>Nominal</th><th>Status</th><th>Waktu</th></tr></thead><tbody>
         @foreach($recentTransactions as $transaction)
-        <tr><td>{{ $transaction->device?->computer_name ?? '—' }}@if(filled($transaction->device?->report_alias))<div class="device-meta">Alias: {{ $transaction->device->report_alias }}</div>@endif</td><td class="{{ ($transaction->status==='PAID' || $transaction->status==='VOUCHER') ? 'money' : '' }}">{{ $money($transaction->amount) }}</td><td><span class="status-pill {{ in_array($transaction->status,['PAID','VOUCHER']) ? '' : ($transaction->status==='SECRET' ? 'secret' : (in_array($transaction->status,['PENDING','CREATING','CREATION_UNKNOWN']) ? 'pending' : 'failed')) }}">{{ $transaction->status }}</span></td><td>{{ $transaction->created_at->format('d M H:i') }}</td></tr>
+        <tr><td>{{ $transaction->device?->computer_name ?? '—' }}@if(filled($transaction->device?->report_alias))<div class="device-meta">{{ $transaction->device->report_alias }}</div>@endif</td><td class="{{ ($transaction->status==='PAID' || $transaction->status==='VOUCHER') ? 'money' : '' }}">{{ $money($transaction->amount) }}</td><td><span class="status-pill {{ in_array($transaction->status,['PAID','VOUCHER']) ? '' : ($transaction->status==='SECRET' ? 'secret' : (in_array($transaction->status,['PENDING','CREATING','CREATION_UNKNOWN']) ? 'pending' : 'failed')) }}">{{ $transaction->status }}</span></td><td>{{ $transaction->created_at->format('d M H:i') }}</td></tr>
         @endforeach
         </tbody></table></div>@endif
     </article>
