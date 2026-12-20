@@ -1,9 +1,9 @@
 <?php
 
-namespace App\Models;
+namespace App\\Models;
 
-use Illuminate\Database\Eloquent\Model;
-use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\\Database\\Eloquent\\Model;
+use Illuminate\\Database\\Eloquent\\Relations\\BelongsTo;
 
 class VoucherRedemption extends Model
 {
@@ -11,10 +11,12 @@ class VoucherRedemption extends Model
         'voucher_code_id',
         'user_id',
         'device_id',
+        'photo_session_id',
         'session_token_hash',
         'status',
         'amount',
         'voucher_type',
+        'discount_percent',
         'expires_at',
         'completed_at',
     ];
@@ -23,6 +25,7 @@ class VoucherRedemption extends Model
         'expires_at' => 'datetime',
         'completed_at' => 'datetime',
         'amount' => 'integer',
+        'discount_percent' => 'integer',
     ];
 
     public function voucherCode(): BelongsTo
@@ -38,5 +41,10 @@ class VoucherRedemption extends Model
     public function device(): BelongsTo
     {
         return $this->belongsTo(Device::class);
+    }
+
+    public function photoSession(): BelongsTo
+    {
+        return $this->belongsTo(PhotoSession::class);
     }
 }
