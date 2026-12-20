@@ -28,7 +28,7 @@
         <div class="field"><label>Perangkat</label><select name="device_id"><option value="">Semua perangkat</option>@foreach($devices as $device)<option value="{{ $device->id }}" @selected((string)$deviceId===(string)$device->id)>{{ $device->computer_name }}</option>@endforeach</select></div>
         <div class="field"><label>Dari tanggal</label><input type="date" name="start_date" value="{{ $start->toDateString() }}"></div>
         <div class="field"><label>Sampai tanggal</label><input type="date" name="end_date" value="{{ $end->toDateString() }}"></div>
-        <div class="field"><label>Jenis transaksi</label><select name="transaction_type">
+        <div class="field"><label>Jenis transaksi (detail)</label><select name="transaction_type">
             <option value="all" @selected($transactionType === 'all')>Semua transaksi</option>
             <option value="qris" @selected($transactionType === 'qris')>QRIS</option>
             <option value="voucher" @selected($transactionType === 'voucher')>Voucher</option>
@@ -59,7 +59,7 @@
                     <td>
                         <form method="POST" action="{{ route('admin.reports.devices.alias', $device) }}" style="display:flex;gap:6px;align-items:center">
                             @csrf @method('PUT')
-                            <input type="hidden" name="user_id" value="{{ $selectedUserId }}"><input type="hidden" name="device_id" value="{{ $deviceId }}"><input type="hidden" name="start_date" value="{{ $start->toDateString() }}"><input type="hidden" name="end_date" value="{{ $end->toDateString() }}">
+                            <input type="hidden" name="user_id" value="{{ $selectedUserId }}"><input type="hidden" name="device_id" value="{{ $deviceId }}"><input type="hidden" name="start_date" value="{{ $start->toDateString() }}"><input type="hidden" name="end_date" value="{{ $end->toDateString() }}"><input type="hidden" name="transaction_type" value="{{ $transactionType }}">
                             <input name="report_alias" value="{{ $device->report_alias }}" placeholder="Atur alias" maxlength="100" style="width:130px;height:32px;border:1px solid #dfe6eb;border-radius:7px;padding:0 7px">
                             <button class="btn secondary" type="submit">Simpan</button>
                         </form>
