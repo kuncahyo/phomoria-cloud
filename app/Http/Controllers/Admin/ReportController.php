@@ -1,0 +1,264 @@
+<?php
+
+namespace App\Http\Controllers\Admin;
+
+use App\Http\Controllers\Controller;
+use App\Models\Device;
+use App\Models\PaymentTransaction;
+use App\Models\PhotoSession;
+use App\Models\PrintRecord;
+use App\Models\User;
+use App\Models\VoucherRedemption;
+use Carbon\Carbon;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Symfony\Component\HttpFoundation\StreamedResponse;
+
+class ReportController extends Controller
+{
+    private function selectedUserId(Request $request): ?int
+    {
+        if (!$request->user()->isSuperAdmin()) {
+            return (int) $request->user()->id;
+        }
+
+        return $request->filled('user_id') ? (int) $request->input('user_id') : null;
+    }
+
+    private function dateRange(Request $request): array
+    {
+        $start = $request->filled('start_date')
+            ? Carbon::parse($request->input('start_date'))->startOfDay()
+            : now()->startOfMonth();
+        $end = $request->filled('end_date')
+            ? Carbon::parse($request->input('end_date'))->endOfDay()
+            : now()->endOfDay();
+
+        if ($start->gt($end)) {
+            abort(422, 'Tanggal awal tidak boleh melewati tanggal akhir.');
+        }
+
+        return [$start, $end];
+    }
+
+    private function baseQuery(Request $request, string $model)
+    {
+        $query = $model::query();
+        $userId = $this->selectedUserId($request);
+        if ($userId) $query->where('user_id', $userId);
+        if ($request->filled('device_id')) $query->where('device_id', $request->integer('device_id'));
+        return $query;
+    }
+
+    private function reportData(Request $request): array
+    {
+        [$start, $end] = $this->dateRange($request);
+        $userId = $this->selectedUserId($request);
+        $deviceId = $request->filled('device_id') ? $request->integer('device_id') : null;
+
+        $payments = PaymentTransaction::query()->where('status', 'PAID')
+            ->whereBetween('paid_at', [$start, $end]);
+        $vouchers = VoucherRedemption::query()->where('status', 'completed')
+            ->where('voucher_type', 'active')->whereBetween('completed_at', [$start, $end]);
+        $prints = PrintRecord::query()->where('status', 'printed')
+            ->whereBetween('printed_at', [$start, $end]);
+
+        foreach ([&$payments, &$vouchers, &$prints] as &$query) {
+            if ($userId) $query->where('user_id', $userId);
+            if ($deviceId) $query->where('device_id', $deviceId);
+        }
+        unset($query);
+
+        $paymentRevenue = (clone $payments)->sum('amount');
+        $voucherRevenue = (clone $vouchers)->sum('amount');
+        $printCount = (clone $prints)->sum('quantity');
+        $paperCost = (clone $prints)->selectRaw('COALESCE(SUM(quantity * paper_cost_per_print), 0) as total')->value('total') ?? 0;
+
+        $dailyRevenue = DB::query()->fromSub(
+            (clone $payments)->selectRaw('DATE(paid_at) as day, amount')->unionAll(
+                (clone $vouchers)->selectRaw('DATE(completed_at) as day, amount')
+            ),
+            'revenue_rows'
+        )->selectRaw('day, SUM(amount) as total')->groupBy('day')->orderByDesc('total')->get();
+
+        $hourly = DB::query()->fromSub(
+            (clone $payments)->selectRaw('HOUR(paid_at) as hour, amount')->unionAll(
+                (clone $vouchers)->selectRaw('HOUR(completed_at) as hour, amount')
+            ),
+            'revenue_hours'
+        )->selectRaw('hour, SUM(amount) as total')->groupBy('hour')->orderByDesc('total')->first();
+
+        $records = (clone $this->baseQuery($request, PrintRecord::class))
+            ->with(['device', 'photoSession', 'creator'])
+            ->whereBetween('created_at', [$start, $end])
+            ->latest()->paginate(20)->withQueryString();
+
+        return [
+            'start' => $start,
+            'end' => $end,
+            'paymentRevenue' => (int) $paymentRevenue,
+            'voucherRevenue' => (int) $voucherRevenue,
+            'revenue' => (int) ($paymentRevenue + $voucherRevenue),
+            'printCount' => (int) $printCount,
+            'paperCost' => (int) $paperCost,
+            'netAfterPaper' => (int) ($paymentRevenue + $voucherRevenue - $paperCost),
+            'bestDay' => $dailyRevenue->first(),
+            'bestHour' => $hourly,
+            'records' => $records,
+            'devices' => Device::query()->when($userId, fn ($q) => $q->where('user_id', $userId))
+                ->orderBy('computer_name')->get(),
+            'users' => $request->user()->isSuperAdmin() ? User::orderBy('name')->get(['id', 'name']) : collect(),
+            'selectedUserId' => $userId,
+            'deviceId' => $deviceId,
+            'isSuperAdmin' => $request->user()->isSuperAdmin(),
+        ];
+    }
+
+    public function index(Request $request)
+    {
+        return view('admin.reports.index', $this->reportData($request));
+    }
+
+    public function create(Request $request)
+    {
+        $userId = $this->selectedUserId($request) ?? ($request->user()->isSuperAdmin() ? null : $request->user()->id);
+        $users = $request->user()->isSuperAdmin() ? User::orderBy('name')->get(['id', 'name']) : collect();
+        $devices = Device::query()->when($userId, fn ($q) => $q->where('user_id', $userId))->orderBy('computer_name')->get();
+        return view('admin.reports.form', [
+            'record' => new PrintRecord(['quantity' => 1, 'paper_cost_per_print' => 1000, 'status' => 'printed', 'printed_at' => now()]),
+            'devices' => $devices, 'users' => $users, 'selectedUserId' => $userId,
+            'isSuperAdmin' => $request->user()->isSuperAdmin(), 'editing' => false,
+        ]);
+    }
+
+    public function store(Request $request)
+    {
+        $userId = $this->selectedUserId($request);
+        if (!$userId && $request->user()->isSuperAdmin()) {
+            $request->validate(['user_id' => ['required', 'exists:users,id']]);
+            $userId = (int) $request->input('user_id');
+        }
+        $userId ??= (int) $request->user()->id;
+
+        $data = $this->validatedRecord($request, $userId);
+        $data['user_id'] = $userId;
+        $data['created_by'] = $request->user()->id;
+        if ($data['status'] === 'unprinted') $data['printed_at'] = null;
+        PrintRecord::create($data);
+
+        return redirect()->route('admin.reports.index', $this->returnFilters($request, $userId))
+            ->with('success', 'Data cetak berhasil ditambahkan. Ringkasan laporan telah diperbarui.');
+    }
+
+    public function edit(Request $request, PrintRecord $record)
+    {
+        $this->authorizeRecord($request, $record);
+        $devices = Device::where('user_id', $record->user_id)->orderBy('computer_name')->get();
+        return view('admin.reports.form', [
+            'record' => $record, 'devices' => $devices,
+            'users' => $request->user()->isSuperAdmin() ? User::orderBy('name')->get(['id', 'name']) : collect(),
+            'selectedUserId' => $record->user_id,
+            'isSuperAdmin' => $request->user()->isSuperAdmin(), 'editing' => true,
+        ]);
+    }
+
+    public function update(Request $request, PrintRecord $record)
+    {
+        $this->authorizeRecord($request, $record);
+        $userId = $record->user_id;
+        $data = $this->validatedRecord($request, $userId);
+        if ($data['status'] === 'unprinted') $data['printed_at'] = null;
+        $record->update($data);
+
+        return redirect()->route('admin.reports.index', $this->returnFilters($request, $userId))
+            ->with('success', 'Data cetak berhasil diperbarui. Ringkasan laporan telah dihitung ulang.');
+    }
+
+    public function destroy(Request $request, PrintRecord $record)
+    {
+        $this->authorizeRecord($request, $record);
+        $userId = $record->user_id;
+        $record->delete();
+
+        return redirect()->route('admin.reports.index', $this->returnFilters($request, $userId))
+            ->with('success', 'Data cetak berhasil dihapus. Ringkasan laporan telah dihitung ulang.');
+    }
+
+    private function authorizeRecord(Request $request, PrintRecord $record): void
+    {
+        abort_unless($request->user()->isSuperAdmin() || $record->user_id === $request->user()->id, 403);
+    }
+
+    private function validatedRecord(Request $request, int $userId): array
+    {
+        $data = $request->validate([
+            'device_id' => ['nullable', 'integer', 'exists:devices,id'],
+            'photo_session_id' => ['nullable', 'integer', 'exists:photo_sessions,id'],
+            'quantity' => ['required', 'integer', 'min:1', 'max:100000'],
+            'paper_cost_per_print' => ['required', 'integer', 'min:0', 'max:100000000'],
+            'status' => ['required', 'in:printed,unprinted'],
+            'printed_at' => ['nullable', 'date'],
+            'note' => ['nullable', 'string', 'max:500'],
+        ]);
+
+        if (!empty($data['device_id'])) {
+            abort_unless(Device::where('id', $data['device_id'])->where('user_id', $userId)->exists(), 422);
+        }
+        if (!empty($data['photo_session_id'])) {
+            $session = PhotoSession::where('id', $data['photo_session_id'])->where('user_id', $userId)->firstOrFail();
+            if (!empty($data['device_id'])) abort_unless($session->device_id == $data['device_id'], 422);
+        }
+        if ($data['status'] === 'printed' && empty($data['printed_at'])) $data['printed_at'] = now();
+        return $data;
+    }
+
+    private function returnFilters(Request $request, int $userId): array
+    {
+        return array_filter([
+            'user_id' => $request->user()->isSuperAdmin() ? $userId : null,
+            'device_id' => $request->input('device_id'),
+            'start_date' => $request->input('start_date'),
+            'end_date' => $request->input('end_date'),
+        ], fn ($value) => $value !== null && $value !== '');
+    }
+
+    public function export(Request $request): StreamedResponse
+    {
+        $data = $this->reportData($request);
+        $records = PrintRecord::query()->with('device')
+            ->whereBetween('created_at', [$data['start'], $data['end']])
+            ->when($data['selectedUserId'], fn ($q) => $q->where('user_id', $data['selectedUserId']))
+            ->when($data['deviceId'], fn ($q) => $q->where('device_id', $data['deviceId']))
+            ->orderBy('created_at')->get();
+
+        $filename = 'laporan-phomoria-' . $data['start']->format('Ymd') . '-' . $data['end']->format('Ymd') . '.csv';
+        return response()->streamDownload(function () use ($records, $data) {
+            $out = fopen('php://output', 'w');
+            fwrite($out, "\xEF\xBB\xBF");
+            fputcsv($out, ['LAPORAN BISNIS PHOMORIA']);
+            fputcsv($out, ['Periode', $data['start']->format('d-m-Y'), 's.d.', $data['end']->format('d-m-Y')]);
+            fputcsv($out, []);
+            fputcsv($out, ['Ringkasan', 'Nilai']);
+            fputcsv($out, ['Pendapatan pembayaran', $data['paymentRevenue']]);
+            fputcsv($out, ['Pendapatan voucher', $data['voucherRevenue']]);
+            fputcsv($out, ['Total pendapatan', $data['revenue']]);
+            fputcsv($out, ['Jumlah cetak berhasil', $data['printCount']]);
+            fputcsv($out, ['Biaya kertas', $data['paperCost']]);
+            fputcsv($out, ['Pendapatan setelah biaya kertas', $data['netAfterPaper']]);
+            fputcsv($out, []);
+            fputcsv($out, ['Tanggal input', 'Perangkat', 'Jumlah cetak', 'Biaya per lembar', 'Status', 'Waktu cetak', 'Catatan']);
+            foreach ($records as $record) {
+                fputcsv($out, [
+                    $record->created_at?->format('d-m-Y H:i'),
+                    $record->device?->computer_name ?? '-',
+                    $record->quantity,
+                    $record->paper_cost_per_print,
+                    $record->status === 'printed' ? 'Sudah Print' : 'Belum Print',
+                    $record->printed_at?->format('d-m-Y H:i') ?? '-',
+                    $record->note,
+                ]);
+            }
+            fclose($out);
+        }, $filename, ['Content-Type' => 'text/csv; charset=UTF-8']);
+    }
+}
