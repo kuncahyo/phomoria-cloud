@@ -8,6 +8,7 @@ use App\Http\Controllers\Admin\FrameAssignmentController as FrameController;
 use App\Http\Controllers\Admin\DevicePricingController;
 use App\Http\Controllers\Admin\DokuPaymentController;
 use App\Http\Controllers\Admin\VoucherAdminController;
+use App\Http\Controllers\Admin\DashboardController;
 
 Route::get('/', function () {
     return view('welcome');
@@ -78,9 +79,7 @@ Route::post(
 
 Route::middleware('auth')->group(function () {
 
-    Route::get('/admin', function () {
-        return redirect()->route('admin.frames.index');
-    })->name('admin');
+    Route::get('/admin', [DashboardController::class, 'index'])->name('admin');
 
     Route::get(
         '/admin/devices/pricing',
