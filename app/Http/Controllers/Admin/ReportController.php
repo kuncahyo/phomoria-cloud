@@ -321,6 +321,7 @@ class ReportController extends Controller
     public function updateVoucherDiscount(Request $request, VoucherRedemption $redemption)
     {
         abort_unless($request->user()->isSuperAdmin() || $redemption->user_id === $request->user()->id, 403);
+        abort_unless($redemption->status === 'completed', 422, 'Hanya redemption yang sudah selesai yang dapat diubah.');
         abort_unless($redemption->voucher_type === 'active', 422, 'Voucher Secret tidak dapat diubah melalui rincian voucher.');
 
         $data = $request->validate([
