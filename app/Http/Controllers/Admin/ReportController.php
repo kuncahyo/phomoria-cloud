@@ -93,6 +93,27 @@ class ReportController extends Controller
             'revenue_hours'
         )->selectRaw('hour, SUM(amount) as total')->groupBy('hour')->orderByDesc('total')->first();
 
+        $deviceRevenue = [];
+        foreach ((clone $payments)->selectRaw('device_id, SUM(amount) as total')->groupBy('device_id')->get() as $row) {
+            $deviceRevenue[$row->device_id] = (int) $row->total;
+        }
+        foreach ((clone $vouchers)->selectRaw('device_id, SUM(amount) as total')->groupBy('device_id')->get() as $row) {
+            $deviceRevenue[$row->device_id] = ($deviceRevenue[$row->device_id] ?? 0) + (int) $row->total;
+        }
+        $devicePrints = (clone $prints)->selectRaw('device_id, SUM(quantity) as quantity, SUM(quantity * paper_cost_per_print) as cost')
+            ->groupBy('device_id')->get()->keyBy('device_id');
+        $devicePerformance = Device::query()
+            ->when($userId, fn ($q) => $q->where('user_id', $userId))
+            ->when($deviceId, fn ($q) => $q->whereKey($deviceId))
+            ->orderBy('computer_name')->get()->map(function (Device $device) use ($deviceRevenue, $devicePrints) {
+                $print = $devicePrints->get($device->id);
+                $device->report_revenue = (int) ($deviceRevenue[$device->id] ?? 0);
+                $device->report_print_count = (int) ($print->quantity ?? 0);
+                $device->report_paper_cost = (int) ($print->cost ?? 0);
+                $device->report_net_after_paper = $device->report_revenue - $device->report_paper_cost;
+                return $device;
+            })->sortByDesc('report_net_after_paper')->values();
+
         $records = (clone $this->baseQuery($request, PrintRecord::class))
             ->with(['device', 'photoSession', 'creator'])
             ->whereBetween('created_at', [$start, $end])
@@ -109,6 +130,7 @@ class ReportController extends Controller
             'netAfterPaper' => (int) ($paymentRevenue + $voucherRevenue - $paperCost),
             'bestDay' => $dailyRevenue->first(),
             'bestHour' => $hourly,
+            'devicePerformance' => $devicePerformance,
             'records' => $records,
             'devices' => Device::query()->when($userId, fn ($q) => $q->where('user_id', $userId))
                 ->orderBy('computer_name')->get(),
