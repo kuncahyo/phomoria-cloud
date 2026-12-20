@@ -75,20 +75,20 @@ class ReportController extends Controller
         }
 
         $paymentRevenue = (clone $payments)->sum('amount');
-        $voucherRevenue = (clone $vouchers)->sum('amount');
+        $voucherRevenue = (clone $vouchers)->selectRaw('COALESCE(SUM(amount * (100 - discount_percent) / 100), 0) as total')->value('total') ?? 0;
         $printCount = (clone $prints)->sum('quantity');
         $paperCost = (clone $prints)->selectRaw('COALESCE(SUM(quantity * paper_cost_per_print), 0) as total')->value('total') ?? 0;
 
         $dailyRevenue = DB::query()->fromSub(
             (clone $payments)->selectRaw('DATE(paid_at) as day, amount')->unionAll(
-                (clone $vouchers)->selectRaw('DATE(completed_at) as day, amount')
+                (clone $vouchers)->selectRaw('DATE(completed_at) as day, (amount * (100 - discount_percent) / 100) as amount')
             ),
             'revenue_rows'
         )->selectRaw('day, SUM(amount) as total')->groupBy('day')->orderByDesc('total')->get();
 
         $hourly = DB::query()->fromSub(
             (clone $payments)->selectRaw('HOUR(paid_at) as hour, amount')->unionAll(
-                (clone $vouchers)->selectRaw('HOUR(completed_at) as hour, amount')
+                (clone $vouchers)->selectRaw('HOUR(completed_at) as hour, (amount * (100 - discount_percent) / 100) as amount')
             ),
             'revenue_hours'
         )->selectRaw('hour, SUM(amount) as total')->groupBy('hour')->orderByDesc('total')->first();
@@ -97,7 +97,7 @@ class ReportController extends Controller
         foreach ((clone $payments)->selectRaw('device_id, SUM(amount) as total')->groupBy('device_id')->get() as $row) {
             $deviceRevenue[$row->device_id] = (int) $row->total;
         }
-        foreach ((clone $vouchers)->selectRaw('device_id, SUM(amount) as total')->groupBy('device_id')->get() as $row) {
+        foreach ((clone $vouchers)->selectRaw('device_id, SUM(amount * (100 - discount_percent) / 100) as total')->groupBy('device_id')->get() as $row) {
             $deviceRevenue[$row->device_id] = ($deviceRevenue[$row->device_id] ?? 0) + (int) $row->total;
         }
         $devicePrints = (clone $prints)->selectRaw('device_id, SUM(quantity) as quantity, SUM(quantity * paper_cost_per_print) as cost')
