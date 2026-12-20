@@ -20,6 +20,7 @@
 <a href="{{ route('admin.frames.create') }}" class="sidebar-link">＋ &nbsp; Upload Frame</a>
 <div style="height:24px"></div>
 <div class="sidebar-section">Manajemen</div>
+<a href="{{ route('admin.reports.index') }}" class="sidebar-link {{ request()->routeIs('admin.reports.*') ? 'active' : '' }}">▤ &nbsp; Report</a>
 <a href="{{ route('admin.vouchers.index') }}" class="sidebar-link {{ request()->routeIs('admin.vouchers.*') ? 'active' : '' }}">◇ &nbsp; Voucher</a>
 <a href="{{ route('admin.doku.index') }}" class="sidebar-link {{ request()->routeIs('admin.doku.*') ? 'active' : '' }}">◉ &nbsp; DOKU</a>
 <div class="sidebar-user">
