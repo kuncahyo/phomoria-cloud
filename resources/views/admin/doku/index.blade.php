@@ -6,15 +6,27 @@
 </style>
 <div class="doku-page">
     <h1>DOKU SNAP QRIS</h1>
+    <p class="doku-muted"><strong>Konfigurasi yang sedang diedit: {{ strtoupper($environment) }}</strong></p>
     <p class="doku-muted">Konfigurasi Direct API SNAP QRIS. Website ini dapat menguji koneksi menggunakan Sandbox maupun Production. Aplikasi desktop pelanggan hanya menggunakan DOKU Production dengan layanan QRIS yang sudah aktif; konfigurasi Sandbox tidak akan menampilkan QRIS di desktop.</p>
     @if(session('success'))<div class="doku-alert doku-ok">{{ session('success') }}</div>@endif
     @if($errors->any())<div class="doku-alert doku-error">{{ $errors->first() }}</div>@endif
+
+    <form method="GET" action="{{ route('admin.doku.index') }}" class="doku-card">
+        <div class="doku-field">
+            <label>Pilih Environment yang akan dikonfigurasi</label>
+            <select name="environment" onchange="this.form.submit()">
+                <option value="sandbox" @selected($environment === 'sandbox')>Sandbox</option>
+                <option value="production" @selected($environment === 'production')>Production</option>
+            </select>
+            <small class="doku-muted">Setiap environment menyimpan kredensial dan Merchant RSA Key sendiri. Mengganti pilihan tidak menimpa konfigurasi environment lainnya.</small>
+        </div>
+    </form>
 
     <form method="POST" action="{{ route('admin.doku.save') }}" class="doku-card">
         @csrf
         <div class="doku-grid">
             <div class="doku-field"><label>Nama Konfigurasi</label><input name="name" value="{{ old('name', $account->name ?? 'DOKU SNAP QRIS') }}" required></div>
-            <div class="doku-field"><label>Environment</label><select name="environment"><option value="sandbox" @selected(old('environment', $account->environment ?? 'sandbox') === 'sandbox')>Sandbox</option><option value="production" @selected(old('environment', $account->environment ?? '') === 'production')>Production</option></select></div>
+            <input type="hidden" name="environment" value="{{ $environment }}">
             <div class="doku-field"><label>Client ID / Client Key</label><input name="client_id" value="{{ old('client_id', $account->client_id ?? '') }}" required autocomplete="off"></div>
             <div class="doku-field"><label>Active Secret Key</label><input type="password" name="client_secret" value="" placeholder="{{ $account && $account->client_secret ? 'Tersimpan — kosongkan untuk mempertahankan' : 'Masukkan Active Secret Key dari DOKU' }}" autocomplete="new-password" {{ !$account || !$account->client_secret ? 'required' : '' }}><small class="doku-muted">Ambil dari Settings → API Keys → Active Secret Key. Bukan API Key yang diawali doku_key_.</small></div>
             <div class="doku-field"><label>Merchant ID</label><input name="merchant_id" value="{{ old('merchant_id', $account->merchant_id ?? '') }}" required></div>
@@ -38,9 +50,10 @@
 
     <div class="doku-card">
         <h2>Uji Generate QRIS</h2>
-        <p class="doku-muted">Membuat transaksi QRIS dinamis melalui environment yang sedang dipilih di atas. Sandbox digunakan untuk simulasi. Jika memilih Production, QRIS yang dibuat adalah transaksi nyata dan dapat melibatkan dana/biaya sesuai ketentuan DOKU. Pastikan layanan QRIS Production merchant sudah aktif sebelum melakukan tes.</p>
+        <p class="doku-muted">Membuat transaksi QRIS dinamis melalui environment {{ strtoupper($environment) }} yang sedang dipilih di atas. Sandbox digunakan untuk simulasi. Jika memilih Production, QRIS yang dibuat adalah transaksi nyata dan dapat melibatkan dana/biaya sesuai ketentuan DOKU. Pastikan layanan QRIS Production merchant sudah aktif sebelum melakukan tes.</p>
         <form method="POST" action="{{ route('admin.doku.test.generate') }}">
             @csrf
+            <input type="hidden" name="environment" value="{{ $environment }}">
             <div class="doku-field"><label>Perangkat</label><select name="device_id" required><option value="">Pilih perangkat</option>@foreach($devices as $device)<option value="{{ $device->id }}">{{ $device->computer_name }} — Rp {{ number_format($device->session_price ?? 0, 0, ',', '.') }}</option>@endforeach</select></div>
             <button class="doku-button" type="submit">Buat QRIS Test</button>
         </form>
