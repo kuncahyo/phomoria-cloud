@@ -54,7 +54,7 @@
         <form method="POST" action="{{ route('admin.doku.test.generate') }}">
             @csrf
             <input type="hidden" name="environment" value="{{ $environment }}">
-            <div class="doku-field"><label>Perangkat</label><select name="device_id" required><option value="">Pilih perangkat</option>@foreach($devices as $device)<option value="{{ $device->id }}">{{ $device->computer_name }}@if(filled($device->report_alias)) (Alias: {{ $device->report_alias }})@endif — Rp {{ number_format($device->session_price ?? 0, 0, ',', '.') }}</option>@endforeach</select></div>
+            <div class="doku-field"><label>Perangkat</label><select name="device_id" required><option value="">Pilih perangkat</option>@foreach($devices as $device)<option value="{{ $device->id }}">{{ $device->computer_name }}@if(filled($device->report_alias)) ({{ $device->report_alias }})@endif — Rp {{ number_format($device->session_price ?? 0, 0, ',', '.') }}</option>@endforeach</select></div>
             <button class="doku-button" type="submit">Buat QRIS Test</button>
         </form>
     </div>
