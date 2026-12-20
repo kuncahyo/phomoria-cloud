@@ -54,6 +54,12 @@ class DashboardController extends Controller
         $transactions = $scope(PaymentTransaction::query());
         $voucherRedemptions = $scope(VoucherRedemption::query());
         $devices = $scope(Device::query());
+        $availableDevices = (clone $devices)->orderBy('computer_name')->get(['id', 'computer_name', 'report_alias']);
+        $selectedDeviceId = null;
+        if ($request->filled('device_id')) {
+            $selectedDeviceId = (clone $devices)->whereKey($request->integer('device_id'))->value('id');
+            abort_unless($selectedDeviceId, 404);
+        }
         $photos = Photo::query()->whereHas('session', function (Builder $query) use ($selectedUserId) {
             if ($selectedUserId) $query->where('user_id', $selectedUserId);
         });
@@ -114,11 +120,17 @@ class DashboardController extends Controller
 
         $revenueDevices = $topDevices->filter(fn (Device $device) => $device->period_revenue > 0)->values();
 
-        $recentPayments = (clone $transactions)->with('device')
-            ->whereBetween('created_at', [$start, $end])->latest()->limit(8)->get()
+        $recentPaymentsQuery = (clone $transactions)->with('device')
+            ->whereBetween('created_at', [$start, $end]);
+        $recentVouchersQuery = (clone $voucherRedemptions)->with('device')
+            ->where('status', 'completed')->whereBetween('completed_at', [$start, $end]);
+        if ($selectedDeviceId) {
+            $recentPaymentsQuery->where('device_id', $selectedDeviceId);
+            $recentVouchersQuery->where('device_id', $selectedDeviceId);
+        }
+        $recentPayments = $recentPaymentsQuery->latest()->limit(8)->get()
             ->map(fn ($item) => (object) ['device' => $item->device, 'amount' => $item->amount, 'status' => $item->status, 'created_at' => $item->created_at, 'source' => 'payment']);
-        $recentVouchers = (clone $voucherRedemptions)->with('device')
-            ->where('status', 'completed')->whereBetween('completed_at', [$start, $end])
+        $recentVouchers = $recentVouchersQuery
             ->latest('completed_at')->limit(8)->get()
             ->map(fn ($item) => (object) ['device' => $item->device, 'amount' => $item->amount, 'status' => $item->voucher_type === 'secret' ? 'SECRET' : 'VOUCHER', 'created_at' => $item->completed_at, 'source' => 'voucher']);
         $recentTransactions = $recentPayments->concat($recentVouchers)->sortByDesc('created_at')->take(8)->values();
@@ -136,6 +148,8 @@ class DashboardController extends Controller
             'end' => $end,
             'users' => $user->isSuperAdmin() ? User::orderBy('name')->get(['id', 'name', 'email']) : collect(),
             'selectedUserId' => $selectedUserId,
+            'availableDevices' => $availableDevices,
+            'selectedDeviceId' => $selectedDeviceId,
             'isSuperAdmin' => $user->isSuperAdmin(),
             'sessionCount' => $sessionCount,
             'previousSessions' => $previousSessions,
