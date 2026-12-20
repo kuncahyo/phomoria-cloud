@@ -394,7 +394,7 @@ class ReportController extends Controller
         $device->save();
 
         return redirect()->route('admin.reports.index', $request->only([
-            'user_id', 'device_id', 'start_date', 'end_date',
+            'user_id', 'device_id', 'start_date', 'end_date', 'transaction_type',
         ]))->with('success', 'Alias perangkat berhasil diperbarui.');
     }
 
@@ -412,7 +412,7 @@ class ReportController extends Controller
         $redemption->save();
 
         return redirect()->route('admin.reports.index', $request->only([
-            'user_id', 'device_id', 'start_date', 'end_date',
+            'user_id', 'device_id', 'start_date', 'end_date', 'transaction_type',
         ]))->with('success', 'Diskon voucher pada transaksi ini berhasil diperbarui.');
     }
 
