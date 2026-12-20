@@ -1,8 +1,8 @@
 <?php
 
-namespace App\Models;
+namespace App\\Models;
 
-use Illuminate\Database\Eloquent\Model;
+use Illuminate\\Database\\Eloquent\\Model;
 
 class Device extends Model
 {
@@ -14,6 +14,7 @@ class Device extends Model
         'user_id',
         'device_uuid',
         'computer_name',
+        'report_alias',
         'session_price',
         'windows_user',
         'operating_system',
