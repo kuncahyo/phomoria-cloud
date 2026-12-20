@@ -96,7 +96,7 @@
                     <td>
                         <div class="row-actions" style="flex-wrap:wrap;min-width:190px">
                             @if($row->photo_session_id)
-                                <a class="btn secondary" href="{{ route('admin.reports.create', array_filter(['user_id' => $selectedUserId, 'device_id' => $row->device?->id, 'photo_session_id' => $row->photo_session_id, 'start_date' => $start->toDateString(), 'end_date' => $end->toDateString(), 'transaction_type' => $transactionType])) }}">＋ Catatan Cetak</a>
+                                <a class="btn secondary" href="{{ route('admin.reports.create', array_filter(['user_id' => $row->device?->user_id, 'device_id' => $row->device?->id, 'photo_session_id' => $row->photo_session_id, 'start_date' => $start->toDateString(), 'end_date' => $end->toDateString(), 'transaction_type' => $transactionType])) }}">＋ Catatan Cetak</a>
                             @endif
                             @if($row->voucher_redemption)
                                 <details>
