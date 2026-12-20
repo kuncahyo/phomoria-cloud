@@ -124,7 +124,7 @@
                                                 <strong>{{ number_format($printRecord->quantity,0,',','.') }} lembar · {{ $printRecord->status === 'printed' ? 'Sudah Print' : 'Belum Print' }}</strong>
                                                 <div>Rp {{ number_format($printRecord->paper_cost_per_print,0,',','.') }} / lembar</div>
                                                 <div class="row-actions" style="margin-top:5px">
-                                                    <a class="btn secondary" href="{{ route('admin.reports.edit', $printRecord) }}">Edit</a>
+                                                    <a class="btn secondary" href="{{ route('admin.reports.edit', array_merge(['record' => $printRecord->id], request()->only(['user_id','device_id','start_date','end_date','transaction_type']))) }}">Edit</a>
                                                     <form method="POST" action="{{ route('admin.reports.destroy', $printRecord) }}" onsubmit="return confirm('Hapus catatan cetak ini?');">
                                                         @csrf @method('DELETE')
                                                         <input type="hidden" name="user_id" value="{{ $selectedUserId }}">
@@ -161,7 +161,7 @@
                     <td><span class="pill {{ $record->status==='printed' ? '' : 'off' }}">{{ $record->status==='printed' ? 'Sudah Print' : 'Belum Print' }}</span></td>
                     <td>{{ $record->printed_at?->format('d M Y H:i') ?? '—' }}</td><td>{{ $record->note ?: '—' }}</td>
                     <td><div class="row-actions">
-                        <a class="btn secondary" href="{{ route('admin.reports.edit', $record) }}">Edit</a>
+                        <a class="btn secondary" href="{{ route('admin.reports.edit', array_merge(['record' => $record->id], request()->only(['user_id','device_id','start_date','end_date','transaction_type']))) }}">Edit</a>
                         <form method="POST" action="{{ route('admin.reports.destroy', $record) }}" onsubmit="return confirm('Hapus catatan cetak ini? Ringkasan laporan akan dihitung ulang.');">@csrf @method('DELETE')<input type="hidden" name="user_id" value="{{ $selectedUserId }}"><input type="hidden" name="device_id" value="{{ $deviceId }}"><input type="hidden" name="start_date" value="{{ $start->toDateString() }}"><input type="hidden" name="end_date" value="{{ $end->toDateString() }}"><button class="btn danger" type="submit">Hapus</button></form>
                     </div></td>
                 </tr>
