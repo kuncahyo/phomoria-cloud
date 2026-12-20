@@ -89,6 +89,8 @@ Route::middleware('auth')->group(function () {
     Route::get('/admin/reports/{record}/edit', [ReportController::class, 'edit'])->name('admin.reports.edit');
     Route::put('/admin/reports/{record}', [ReportController::class, 'update'])->name('admin.reports.update');
     Route::delete('/admin/reports/{record}', [ReportController::class, 'destroy'])->name('admin.reports.destroy');
+    Route::put('/admin/reports/devices/{device}/alias', [ReportController::class, 'updateDeviceAlias'])->name('admin.reports.devices.alias');
+    Route::put('/admin/reports/vouchers/{redemption}/discount', [ReportController::class, 'updateVoucherDiscount'])->name('admin.reports.vouchers.discount');
 
     Route::get(
         '/admin/devices/pricing',
