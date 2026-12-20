@@ -15,6 +15,9 @@
     <p class="muted">Data ini digunakan untuk menghitung jumlah cetak dan biaya kertas pada laporan.</p>
     <form method="POST" action="{{ $editing ? route('admin.reports.update', $record) : route('admin.reports.store') }}" class="form-card">
         @csrf @if($editing) @method('PUT') @endif
+        <input type="hidden" name="start_date" value="{{ request('start_date') }}">
+        <input type="hidden" name="end_date" value="{{ request('end_date') }}">
+        <input type="hidden" name="transaction_type" value="{{ request('transaction_type', 'all') }}">
         @if($isSuperAdmin && !$editing)
         <div class="field"><label>Bisnis / Akun</label><select name="user_id" required><option value="">Pilih bisnis</option>@foreach($users as $account)<option value="{{ $account->id }}" @selected((string)old('user_id', $selectedUserId)===(string)$account->id)>{{ $account->name }}</option>@endforeach</select>@error('user_id')<span class="error">{{ $message }}</span>@enderror</div>
         @endif
