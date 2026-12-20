@@ -63,11 +63,16 @@ class ReportController extends Controller
         $prints = PrintRecord::query()->where('status', 'printed')
             ->whereBetween('printed_at', [$start, $end]);
 
-        foreach ([&$payments, &$vouchers, &$prints] as &$query) {
-            if ($userId) $query->where('user_id', $userId);
-            if ($deviceId) $query->where('device_id', $deviceId);
+        if ($userId) {
+            $payments->where('user_id', $userId);
+            $vouchers->where('user_id', $userId);
+            $prints->where('user_id', $userId);
         }
-        unset($query);
+        if ($deviceId) {
+            $payments->where('device_id', $deviceId);
+            $vouchers->where('device_id', $deviceId);
+            $prints->where('device_id', $deviceId);
+        }
 
         $paymentRevenue = (clone $payments)->sum('amount');
         $voucherRevenue = (clone $vouchers)->sum('amount');
