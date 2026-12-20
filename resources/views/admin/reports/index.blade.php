@@ -25,7 +25,7 @@
         @if($isSuperAdmin)
         <div class="field"><label>Bisnis / Akun</label><select name="user_id"><option value="">Semua bisnis</option>@foreach($users as $account)<option value="{{ $account->id }}" @selected((string)$selectedUserId===(string)$account->id)>{{ $account->name }}</option>@endforeach</select></div>
         @endif
-        <div class="field"><label>Perangkat</label><select name="device_id"><option value="">Semua perangkat</option>@foreach($devices as $device)<option value="{{ $device->id }}" @selected((string)$deviceId===(string)$device->id)>{{ $device->computer_name }}@if(filled($device->report_alias)) (Alias: {{ $device->report_alias }})@endif</option>@endforeach</select></div>
+        <div class="field"><label>Perangkat</label><select name="device_id"><option value="">Semua perangkat</option>@foreach($devices as $device)<option value="{{ $device->id }}" @selected((string)$deviceId===(string)$device->id)>{{ $device->computer_name }}@if(filled($device->report_alias)) ({{ $device->report_alias }})@endif</option>@endforeach</select></div>
         <div class="field"><label>Dari tanggal</label><input type="date" name="start_date" value="{{ $start->toDateString() }}"></div>
         <div class="field"><label>Sampai tanggal</label><input type="date" name="end_date" value="{{ $end->toDateString() }}"></div>
         <div class="field"><label>Jenis transaksi (detail)</label><select name="transaction_type">
@@ -157,7 +157,7 @@
             <table><thead><tr><th>Waktu Input</th><th>Perangkat</th><th>Jumlah</th><th>Biaya / Lembar</th><th>Status Cetak</th><th>Waktu Cetak</th><th>Catatan</th><th style="text-align:right">Aksi</th></tr></thead><tbody>
             @forelse($records as $record)
                 <tr>
-                    <td>{{ $record->created_at->format('d M Y H:i') }}</td><td>{{ $record->device?->computer_name ?? '—' }}@if(filled($record->device?->report_alias))<div style="font-size:10px;color:#84919b;margin-top:3px">Alias: {{ $record->device->report_alias }}</div>@endif</td><td>{{ number_format($record->quantity,0,',','.') }}</td><td>Rp {{ number_format($record->paper_cost_per_print,0,',','.') }}</td>
+                    <td>{{ $record->created_at->format('d M Y H:i') }}</td><td>{{ $record->device?->computer_name ?? '—' }}@if(filled($record->device?->report_alias))<div style="font-size:10px;color:#84919b;margin-top:3px">{{ $record->device->report_alias }}</div>@endif</td><td>{{ number_format($record->quantity,0,',','.') }}</td><td>Rp {{ number_format($record->paper_cost_per_print,0,',','.') }}</td>
                     <td><span class="pill {{ $record->status==='printed' ? '' : 'off' }}">{{ $record->status==='printed' ? 'Sudah Print' : 'Belum Print' }}</span></td>
                     <td>{{ $record->printed_at?->format('d M Y H:i') ?? '—' }}</td><td>{{ $record->note ?: '—' }}</td>
                     <td><div class="row-actions">
