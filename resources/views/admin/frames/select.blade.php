@@ -50,7 +50,7 @@
                 <select id="device_id" name="device_id" onchange="this.form.submit()">
                     @foreach ($devices as $item)
                         <option value="{{ $item->id }}" @selected($device && $device->id === $item->id)>
-                            {{ $item->computer_name }} @if($item->device_uuid) — {{ $item->device_uuid }} @endif
+                            {{ $item->computer_name }}@if(filled($item->report_alias)) (Alias: {{ $item->report_alias }})@endif @if($item->device_uuid) — {{ $item->device_uuid }} @endif
                         </option>
                     @endforeach
                 </select>
@@ -87,7 +87,7 @@
 
             <div class="section-title">
                 <div>
-                    <h2>Frame pada {{ $device->computer_name }}</h2>
+                    <h2>Frame pada {{ $device->computer_name }}@if(filled($device->report_alias)) <small style="font-size:12px;font-weight:500;color:#999">({{ $device->report_alias }})</small>@endif</h2>
                     <p>Frame yang saat ini sudah diberikan ke device.</p>
                 </div>
             </div>
