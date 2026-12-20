@@ -38,7 +38,7 @@
                     @csrf
                     @method('PUT')
                     <div>
-                        <div class="device-name">{{ $device->computer_name }}</div>@if(filled($device->report_alias))<div class="device-meta">Alias: {{ $device->report_alias }}</div>@endif
+                        <div class="device-name">{{ $device->computer_name }}</div>@if(filled($device->report_alias))<div class="device-meta">{{ $device->report_alias }}</div>@endif
                         <div class="device-meta">{{ $device->device_uuid }}</div>
                         <div class="device-meta">{{ $device->status }}</div>
                     </div>
