@@ -1,17 +1,17 @@
 <?php
 
-namespace App\\Http\\Controllers\\Admin;
+namespace App\Http\Controllers\Admin;
 
-use App\\Http\\Controllers\\Controller;
-use App\\Models\\Device;
-use App\\Models\\PaymentTransaction;
-use App\\Models\\Photo;
-use App\\Models\\PhotoSession;
-use App\\Models\\User;
-use Carbon\\Carbon;
-use Carbon\\CarbonPeriod;
-use Illuminate\\Database\\Eloquent\\Builder;
-use Illuminate\\Http\\Request;
+use App\Http\Controllers\Controller;
+use App\Models\Device;
+use App\Models\PaymentTransaction;
+use App\Models\Photo;
+use App\Models\PhotoSession;
+use App\Models\User;
+use Carbon\Carbon;
+use Carbon\CarbonPeriod;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Http\Request;
 
 class DashboardController extends Controller
 {
