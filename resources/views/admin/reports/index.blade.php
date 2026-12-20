@@ -43,6 +43,17 @@
         <article class="panel"><h3>Jam Paling Produktif</h3><p>Jam dengan pendapatan pembayaran tertinggi.</p><strong>{{ $bestHour ? sprintf('%02d:00–%02d:59 · Rp %s', $bestHour->hour, $bestHour->hour, number_format($bestHour->total,0,',','.')) : 'Belum ada data' }}</strong></article>
     </section>
 
+    <section class="panel table-panel" style="margin-bottom:15px">
+        <div class="table-head"><div><h3 style="margin:0;color:#1a3448;font-size:14px">Performa Pendapatan per Lokasi / Perangkat</h3><p style="margin:4px 0 0;color:#84919b;font-size:11px">Perbandingan pendapatan, biaya kertas, dan sisa pendapatan setiap perangkat pada periode terpilih.</p></div></div>
+        <div class="table-scroll">
+            <table><thead><tr><th>Lokasi / Perangkat</th><th>Pendapatan</th><th>Jumlah Cetak</th><th>Biaya Kertas</th><th>Sisa Setelah Kertas</th></tr></thead><tbody>
+            @forelse($devicePerformance as $device)
+                <tr><td><strong>{{ $device->computer_name }}</strong></td><td>Rp {{ number_format($device->report_revenue,0,',','.') }}</td><td>{{ number_format($device->report_print_count,0,',','.') }}</td><td>Rp {{ number_format($device->report_paper_cost,0,',','.') }}</td><td><strong style="color:{{ $device->report_net_after_paper >= 0 ? '#23856e' : '#c04444' }}">Rp {{ number_format($device->report_net_after_paper,0,',','.') }}</strong></td></tr>
+            @empty<tr><td colspan="5" class="empty">Belum ada perangkat pada filter ini.</td></tr>@endforelse
+            </tbody></table>
+        </div>
+    </section>
+
     <section class="panel table-panel">
         <div class="table-head"><div><h3 style="margin:0;color:#1a3448;font-size:14px">Riwayat Cetak Manual</h3><p style="margin:4px 0 0;color:#84919b;font-size:11px">Admin dapat menambah, mengubah status, atau menghapus catatan. Ringkasan dihitung dari data terbaru.</p></div></div>
         <div class="table-scroll">
