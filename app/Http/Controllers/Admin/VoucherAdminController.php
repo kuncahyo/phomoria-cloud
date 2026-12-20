@@ -1,11 +1,11 @@
 <?php
 
-namespace App\Http\Controllers\Admin;
+namespace App\\Http\\Controllers\\Admin;
 
-use App\Http\Controllers\Controller;
-use App\Models\VoucherCode;
-use Illuminate\Http\Request;
-use Illuminate\Support\Str;
+use App\\Http\\Controllers\\Controller;
+use App\\Models\\VoucherCode;
+use Illuminate\\Http\\Request;
+use Illuminate\\Support\\Str;
 
 class VoucherAdminController extends Controller
 {
@@ -25,12 +25,18 @@ class VoucherAdminController extends Controller
         $data = $request->validate([
             'code' => ['required', 'string', 'min:4', 'max:100', 'regex:/^[A-Z0-9-]+$/', 'unique:voucher_codes,code'],
             'status' => ['required', 'in:active,secret'],
+            'discount_percent' => ['required', 'integer', 'between:0,100'],
             'expires_at' => ['nullable', 'date', 'after:now'],
         ], [
             'code.regex' => 'Kode hanya boleh berisi huruf kapital, angka, dan tanda hubung.',
             'code.unique' => 'Kode voucher tersebut sudah digunakan.',
+            'discount_percent.between' => 'Diskon harus berada di antara 0 sampai 100 persen.',
             'expires_at.after' => 'Waktu kedaluwarsa harus berada di masa mendatang.',
         ]);
+
+        if ($data['status'] === 'secret') {
+            $data['discount_percent'] = 100;
+        }
 
         VoucherCode::create($data);
 
