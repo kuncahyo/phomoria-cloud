@@ -94,8 +94,12 @@
                     <td>{{ number_format($row->print_quantity,0,',','.') }}</td>
                     <td>Rp {{ number_format($row->print_cost,0,',','.') }}</td>
                     <td>
-                        @if($row->voucher_redemption)
-                            <details>
+                        <div class="row-actions" style="flex-wrap:wrap;min-width:190px">
+                            @if($row->photo_session_id)
+                                <a class="btn secondary" href="{{ route('admin.reports.create', array_filter(['user_id' => $selectedUserId, 'device_id' => $row->device?->id, 'photo_session_id' => $row->photo_session_id, 'start_date' => $start->toDateString(), 'end_date' => $end->toDateString(), 'transaction_type' => $transactionType])) }}">＋ Catatan Cetak</a>
+                            @endif
+                            @if($row->voucher_redemption)
+                                <details>
                                 <summary style="cursor:pointer;color:#267b67;font-weight:700">Voucher</summary>
                                 <form method="POST" action="{{ route('admin.reports.vouchers.discount', $row->voucher_redemption) }}" style="display:flex;gap:5px;align-items:center;padding-top:8px">
                                     @csrf @method('PUT')
@@ -110,9 +114,34 @@
                                     <button class="btn secondary" type="submit">Simpan</button>
                                 </form>
                             </details>
-                        @else
-                            —
                         @endif
+                            @if($row->print_records->isNotEmpty())
+                                <details>
+                                    <summary style="cursor:pointer;color:#536674;font-weight:700;margin-top:5px">Data cetak ({{ $row->print_records->count() }})</summary>
+                                    <div style="min-width:230px;padding-top:7px">
+                                        @foreach($row->print_records as $printRecord)
+                                            <div style="border-top:1px solid #edf0f2;padding:7px 0;font-size:11px">
+                                                <strong>{{ number_format($printRecord->quantity,0,',','.') }} lembar · {{ $printRecord->status === 'printed' ? 'Sudah Print' : 'Belum Print' }}</strong>
+                                                <div>Rp {{ number_format($printRecord->paper_cost_per_print,0,',','.') }} / lembar</div>
+                                                <div class="row-actions" style="margin-top:5px">
+                                                    <a class="btn secondary" href="{{ route('admin.reports.edit', $printRecord) }}">Edit</a>
+                                                    <form method="POST" action="{{ route('admin.reports.destroy', $printRecord) }}" onsubmit="return confirm('Hapus catatan cetak ini?');">
+                                                        @csrf @method('DELETE')
+                                                        <input type="hidden" name="user_id" value="{{ $selectedUserId }}">
+                                                        <input type="hidden" name="device_id" value="{{ $deviceId }}">
+                                                        <input type="hidden" name="start_date" value="{{ $start->toDateString() }}">
+                                                        <input type="hidden" name="end_date" value="{{ $end->toDateString() }}">
+                                                        <button class="btn danger" type="submit">Hapus</button>
+                                                    </form>
+                                                </div>
+                                            </div>
+                                        @endforeach
+                                    </div>
+                                </details>
+                            @elseif(!$row->photo_session_id)
+                                <span class="muted">Sesi belum terhubung</span>
+                            @endif
+                        </div>
                     </td>
                 </tr>
             @empty
