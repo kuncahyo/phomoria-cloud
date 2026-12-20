@@ -58,7 +58,6 @@ class DashboardController extends Controller
         $selectedDeviceId = null;
         if ($request->filled('device_id')) {
             $selectedDeviceId = (clone $devices)->whereKey($request->integer('device_id'))->value('id');
-            abort_unless($selectedDeviceId, 404);
         }
         $photos = Photo::query()->whereHas('session', function (Builder $query) use ($selectedUserId) {
             if ($selectedUserId) $query->where('user_id', $selectedUserId);
