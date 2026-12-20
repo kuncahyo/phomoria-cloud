@@ -26,6 +26,7 @@ Route::prefix("auth")->group(function () {
 
 Route::middleware("auth:sanctum")->group(function () {
     Route::post("device/register", [DeviceController::class, "register"]);
+    Route::post("device/heartbeat", [DeviceController::class, "heartbeat"]);
     Route::put("device/price", [DeviceController::class, "updatePrice"]);
     Route::post("session/reserve", [SessionUploadController::class, "reserve"]);
     Route::post("voucher/authorize-session", [VoucherController::class, "authorizeSession"]);
