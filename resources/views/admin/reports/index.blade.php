@@ -46,10 +46,56 @@
     <section class="panel table-panel" style="margin-bottom:15px">
         <div class="table-head"><div><h3 style="margin:0;color:#1a3448;font-size:14px">Performa Pendapatan per Lokasi / Perangkat</h3><p style="margin:4px 0 0;color:#84919b;font-size:11px">Perbandingan pendapatan, biaya kertas, dan sisa pendapatan setiap perangkat pada periode terpilih.</p></div></div>
         <div class="table-scroll">
-            <table><thead><tr><th>Lokasi / Perangkat</th><th>Pendapatan</th><th>Jumlah Cetak</th><th>Biaya Kertas</th><th>Sisa Setelah Kertas</th></tr></thead><tbody>
+            <table><thead><tr><th>Perangkat</th><th>Alias Report</th><th>Pendapatan</th><th>Jumlah Cetak</th><th>Biaya Kertas</th><th>Sisa Setelah Kertas</th></tr></thead><tbody>
             @forelse($devicePerformance as $device)
-                <tr><td><strong>{{ $device->computer_name }}</strong></td><td>Rp {{ number_format($device->report_revenue,0,',','.') }}</td><td>{{ number_format($device->report_print_count,0,',','.') }}</td><td>Rp {{ number_format($device->report_paper_cost,0,',','.') }}</td><td><strong style="color:{{ $device->report_net_after_paper >= 0 ? '#23856e' : '#c04444' }}">Rp {{ number_format($device->report_net_after_paper,0,',','.') }}</strong></td></tr>
+                <tr>
+                    <td><strong>{{ $device->computer_name }}</strong></td>
+                    <td>
+                        <form method="POST" action="{{ route('admin.reports.devices.alias', $device) }}" style="display:flex;gap:6px;align-items:center">
+                            @csrf @method('PUT')
+                            <input type="hidden" name="user_id" value="{{ $selectedUserId }}"><input type="hidden" name="device_id" value="{{ $deviceId }}"><input type="hidden" name="start_date" value="{{ $start->toDateString() }}"><input type="hidden" name="end_date" value="{{ $end->toDateString() }}">
+                            <input name="report_alias" value="{{ $device->report_alias }}" placeholder="Atur alias" maxlength="100" style="width:130px;height:32px;border:1px solid #dfe6eb;border-radius:7px;padding:0 7px">
+                            <button class="btn secondary" type="submit">Simpan</button>
+                        </form>
+                    </td><td>Rp {{ number_format($device->report_revenue,0,',','.') }}</td><td>{{ number_format($device->report_print_count,0,',','.') }}</td><td>Rp {{ number_format($device->report_paper_cost,0,',','.') }}</td><td><strong style="color:{{ $device->report_net_after_paper >= 0 ? '#23856e' : '#c04444' }}">Rp {{ number_format($device->report_net_after_paper,0,',','.') }}</strong></td></tr>
             @empty<tr><td colspan="5" class="empty">Belum ada perangkat pada filter ini.</td></tr>@endforelse
+            </tbody></table>
+        </div>
+    </section>
+
+    <section class="panel table-panel" style="margin-bottom:15px">
+        <div class="table-head"><div><h3 style="margin:0;color:#1a3448;font-size:14px">Transaksi Voucher</h3><p style="margin:4px 0 0;color:#84919b;font-size:11px">Diskon pada redemption dapat diubah tanpa mengubah voucher asal atau transaksi lainnya.</p></div></div>
+        <div class="table-scroll">
+            <table><thead><tr><th>Waktu</th><th>Perangkat</th><th>Alias</th><th>Sesi</th><th>Jenis</th><th>Harga Dasar</th><th>Diskon</th><th>Pendapatan</th><th>Aksi</th></tr></thead><tbody>
+            @forelse($voucherRedemptions as $redemption)
+                @php
+                    $discount = $redemption->voucher_type === 'secret' ? 100 : (int) $redemption->discount_percent;
+                    $voucherRevenueValue = $redemption->voucher_type === 'secret' ? 0 : (int) round($redemption->amount * (100 - $discount) / 100);
+                @endphp
+                <tr>
+                    <td>{{ $redemption->completed_at?->format('d M Y H:i') ?? '—' }}</td>
+                    <td>{{ $redemption->device?->computer_name ?? '—' }}</td>
+                    <td>{{ $redemption->device?->report_alias ?: '—' }}</td>
+                    <td>{{ $redemption->photoSession?->session_code ?? $redemption->voucherCode?->code ?? '—' }}</td>
+                    <td><span class="pill {{ $redemption->voucher_type === 'secret' ? 'off' : '' }}">{{ $redemption->voucher_type === 'secret' ? 'Voucher Secret' : 'Voucher' }}</span></td>
+                    <td>Rp {{ number_format($redemption->amount,0,',','.') }}</td>
+                    <td>
+                        @if($redemption->voucher_type === 'active')
+                            <form method="POST" action="{{ route('admin.reports.vouchers.discount', $redemption) }}" style="display:flex;gap:5px;align-items:center">
+                                @csrf @method('PUT')
+                                <input type="hidden" name="user_id" value="{{ $selectedUserId }}"><input type="hidden" name="device_id" value="{{ $deviceId }}"><input type="hidden" name="start_date" value="{{ $start->toDateString() }}"><input type="hidden" name="end_date" value="{{ $end->toDateString() }}">
+                                <input type="number" name="discount_percent" min="0" max="100" step="1" value="{{ $discount }}" style="width:65px;height:30px;border:1px solid #dfe6eb;border-radius:7px;padding:0 6px">
+                                <span>%</span>
+                                <button class="btn secondary" type="submit">Simpan</button>
+                            </form>
+                        @else
+                            100%
+                        @endif
+                    </td>
+                    <td><strong>Rp {{ number_format($voucherRevenueValue,0,',','.') }}</strong></td>
+                    <td>{{ $redemption->voucher_type === 'active' ? 'Ubah rincian voucher' : '—' }}</td>
+                </tr>
+            @empty<tr><td colspan="9" class="empty">Belum ada transaksi voucher pada periode ini.</td>@endforelse
             </tbody></table>
         </div>
     </section>
