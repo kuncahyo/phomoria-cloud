@@ -25,7 +25,7 @@
                 <option value="">Semua device</option>
                 @foreach ($devices as $device)
                     <option value="{{ $device->id }}" @selected((string) $selectedDeviceId === (string) $device->id)>
-                        {{ $device->computer_name ?: 'Device #' . $device->id }}@if(filled($device->report_alias)) (Alias: {{ $device->report_alias }})@endif
+                        {{ $device->computer_name ?: 'Device #' . $device->id }}@if(filled($device->report_alias)) ({{ $device->report_alias }})@endif
                     </option>
                 @endforeach
             </select>
@@ -69,7 +69,7 @@
                 @endphp
                 <tr>
                     <td><a href="{{ $sessionUrl }}">{{ $session->session_code }}</a></td>
-                    <td>{{ $session->device?->computer_name ?: 'Device tidak diketahui' }}@if(filled($session->device?->report_alias))<div style="font-size:11px;color:#777;margin-top:3px">Alias: {{ $session->device->report_alias }}</div>@endif</td>
+                    <td>{{ $session->device?->computer_name ?: 'Device tidak diketahui' }}@if(filled($session->device?->report_alias))<div style="font-size:11px;color:#777;margin-top:3px">{{ $session->device->report_alias }}</div>@endif</td>
                     <td>{{ $session->created_at?->format('d M Y, H:i:s') }}</td>
                     <td>{{ $session->status }}</td>
                 </tr>
