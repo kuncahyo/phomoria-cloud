@@ -99,10 +99,10 @@ class DashboardController extends Controller
 
         $deviceSessions = (clone $sessions)->selectRaw('device_id, COUNT(*) as sessions')
             ->whereBetween('created_at', [$start, $end])->groupBy('device_id')->pluck('sessions', 'device_id');
-        $paymentDeviceRevenue = (clone $transactions)->selectRaw('device_id, SUM(ROUND(amount * (100 - COALESCE(discount_percent, 0)) / 100)) as revenue')
+        $paymentDeviceRevenue = (clone $transactions)->selectRaw('device_id, SUM(amount) as revenue')
             ->where('status', 'PAID')->whereBetween('paid_at', [$start, $end])
             ->groupBy('device_id')->pluck('revenue', 'device_id');
-        $voucherDeviceRevenue = (clone $voucherRedemptions)->selectRaw('device_id, SUM(amount) as revenue')
+        $voucherDeviceRevenue = (clone $voucherRedemptions)->selectRaw('device_id, SUM(ROUND(amount * (100 - COALESCE(discount_percent, 0)) / 100)) as revenue')
             ->where('status', 'completed')->where('voucher_type', 'active')->whereBetween('completed_at', [$start, $end])
             ->groupBy('device_id')->pluck('revenue', 'device_id');
         $deviceRevenue = [];
