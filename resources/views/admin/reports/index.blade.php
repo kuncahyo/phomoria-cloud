@@ -55,7 +55,7 @@
             <table><thead><tr><th>Perangkat</th><th>Alias Report</th><th>Pendapatan</th><th>Jumlah Cetak</th><th>Biaya Kertas</th><th>Sisa Setelah Kertas</th></tr></thead><tbody>
             @forelse($devicePerformance as $device)
                 <tr>
-                    <td><strong>{{ $device->computer_name }}</strong>@if(filled($device->report_alias))<div style="font-size:10px;color:#84919b;margin-top:3px">Alias: {{ $device->report_alias }}</div>@endif</td>
+                    <td><strong>{{ $device->computer_name }}</strong></td>
                     <td>
                         <form method="POST" action="{{ route('admin.reports.devices.alias', $device) }}" style="display:flex;gap:6px;align-items:center">
                             @csrf @method('PUT')
@@ -84,7 +84,7 @@
             @forelse($transactionRows as $row)
                 <tr>
                     <td>{{ $row->sort_time?->format('d M Y H:i') ?? '—' }}</td>
-                    <td>{{ $row->device?->computer_name ?? '—' }}@if(filled($row->device?->report_alias))<div style="font-size:10px;color:#84919b;margin-top:3px">Alias: {{ $row->device->report_alias }}</div>@endif</td>
+                    <td>{{ $row->device?->computer_name ?? '—' }}</td>
                     <td>{{ $row->device?->report_alias ?: '—' }}</td>
                     <td title="{{ $row->session_code }}">{{ $row->session_name }}</td>
                     <td><span class="pill {{ $row->type === 'Voucher Secret' ? 'off' : '' }}">{{ $row->type }}</span></td>
