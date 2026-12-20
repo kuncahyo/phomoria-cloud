@@ -44,6 +44,35 @@ class DeviceController extends Controller
         ]);
     }
 
+    /** Refresh the authenticated device presence without re-registering its metadata. */
+    public function heartbeat(Request $request)
+    {
+        $data = $request->validate([
+            'device_uuid' => ['required', 'uuid'],
+        ]);
+
+        $device = $request->user()->devices()
+            ->where('device_uuid', $data['device_uuid'])
+            ->first();
+
+        if (!$device) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Device tidak ditemukan atau bukan milik akun ini.',
+            ], 404);
+        }
+
+        $device->forceFill([
+            'last_online' => now(),
+            'status' => 'ACTIVE',
+        ])->save();
+
+        return response()->json([
+            'success' => true,
+            'last_online' => $device->last_online?->toISOString(),
+        ]);
+    }
+
     /** Update a session price only for a device owned by the authenticated account. */
     public function updatePrice(Request $request)
     {
