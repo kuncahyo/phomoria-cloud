@@ -21,7 +21,7 @@ return new class extends Migration
         });
 
         // Existing secret vouchers are always free.
-        \\Illuminate\\Support\\Facades\\DB::table('voucher_codes')
+        \Illuminate\Support\Facades\DB::table('voucher_codes')
             ->where('status', 'secret')
             ->update(['discount_percent' => 100]);
 
