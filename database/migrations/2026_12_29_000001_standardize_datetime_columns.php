@@ -103,6 +103,10 @@ return new class extends Migration
 
     public function up(): void
     {
+        if (! in_array(DB::connection()->getDriverName(), ['mysql', 'mariadb'], true)) {
+            return;
+        }
+
         $this->withUtcSession(function (): void {
             foreach (self::COLUMNS as $table => $columns) {
                 foreach ($columns as $column => $nullable) {
@@ -121,6 +125,10 @@ return new class extends Migration
 
     public function down(): void
     {
+        if (! in_array(DB::connection()->getDriverName(), ['mysql', 'mariadb'], true)) {
+            return;
+        }
+
         $this->withUtcSession(function (): void {
             foreach (self::COLUMNS as $table => $columns) {
                 foreach ($columns as $column => $nullable) {
