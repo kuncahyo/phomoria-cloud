@@ -28,7 +28,8 @@ return new class extends Migration
 
             $table->decimal('rotation', 8, 2)->default(0);
 
-            $table->timestamps();
+            $table->dateTime('created_at')->nullable();
+            $table->dateTime('updated_at')->nullable();
 
             $table->unique([
                 'frame_id',
