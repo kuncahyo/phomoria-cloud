@@ -14,7 +14,8 @@ return new class extends Migration
             $table->string('status', 32)->default('PENDING');
             $table->unsignedInteger('attempt_count')->default(0);
             $table->text('result')->nullable();
-            $table->timestamps();
+            $table->dateTime('created_at')->nullable();
+            $table->dateTime('updated_at')->nullable();
         });
     }
 
