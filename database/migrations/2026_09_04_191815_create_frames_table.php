@@ -34,7 +34,8 @@ return new class extends Migration
                 ]
             )->default('ACTIVE');
 
-            $table->timestamps();
+            $table->dateTime('created_at')->nullable();
+            $table->dateTime('updated_at')->nullable();
 
             $table->index('category');
             $table->index('status');
