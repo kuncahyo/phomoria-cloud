@@ -18,7 +18,8 @@ return new class extends Migration
             $table->json('headers')->nullable();
             $table->json('payload')->nullable();
             $table->text('error_message')->nullable();
-            $table->timestamps();
+            $table->dateTime('created_at')->nullable();
+            $table->dateTime('updated_at')->nullable();
         });
     }
 
