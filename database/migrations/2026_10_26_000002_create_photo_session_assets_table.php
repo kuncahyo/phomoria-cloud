@@ -19,7 +19,8 @@ return new class extends Migration
             $table->unsignedBigInteger('expected_size')->nullable();
             $table->unsignedBigInteger('file_size')->nullable();
             $table->enum('status', ['PENDING', 'UPLOADED'])->default('PENDING');
-            $table->timestamps();
+            $table->dateTime('created_at')->nullable();
+            $table->dateTime('updated_at')->nullable();
             $table->unique(['photo_session_id', 'asset_key'], 'session_assets_session_key_unique');
         });
     }
