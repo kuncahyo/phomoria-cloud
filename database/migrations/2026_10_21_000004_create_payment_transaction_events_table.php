@@ -15,7 +15,8 @@ return new class extends Migration
             $table->string('event_id', 128)->nullable();
             $table->string('status', 32)->nullable();
             $table->json('metadata')->nullable();
-            $table->timestamps();
+            $table->dateTime('created_at')->nullable();
+            $table->dateTime('updated_at')->nullable();
             $table->index(['source', 'event_id']);
         });
     }
