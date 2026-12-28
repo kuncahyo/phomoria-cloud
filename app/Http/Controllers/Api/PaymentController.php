@@ -77,7 +77,7 @@ class PaymentController extends Controller
                 'currency' => 'IDR',
                 'description' => 'Phomoria Photo Session',
                 'status' => 'CREATING',
-                'expires_at' => now()->addMinutes(15),
+                'expires_at' => now()->addSeconds(600),
             ]);
         } catch (QueryException $e) {
             $raced = PaymentTransaction::query()
@@ -90,7 +90,7 @@ class PaymentController extends Controller
 
         try {
             $result = app(DokuSnapService::class, ['account' => $account])
-                ->generate($invoice, (int) $transaction->amount, 15);
+                ->generate($invoice, (int) $transaction->amount, 10);
 
             DB::transaction(function () use ($transaction, $result) {
                 $tx = PaymentTransaction::whereKey($transaction->id)->lockForUpdate()->firstOrFail();
