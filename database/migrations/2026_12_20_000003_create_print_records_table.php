@@ -17,9 +17,10 @@ return new class extends Migration
             $table->unsignedInteger('quantity')->default(1);
             $table->unsignedBigInteger('paper_cost_per_print')->default(1000);
             $table->string('status', 20)->default('printed')->index();
-            $table->timestamp('printed_at')->nullable()->index();
+            $table->dateTime('printed_at')->nullable()->index();
             $table->string('note', 500)->nullable();
-            $table->timestamps();
+            $table->dateTime('created_at')->nullable();
+            $table->dateTime('updated_at')->nullable();
             $table->index(['user_id', 'device_id', 'printed_at']);
         });
     }
