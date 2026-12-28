@@ -35,9 +35,10 @@ return new class extends Migration
                 ]
             )->default('UPLOADING');
 
-            $table->timestamp('expired_at')->nullable();
+            $table->dateTime('expired_at')->nullable();
 
-            $table->timestamps();
+            $table->dateTime('created_at')->nullable();
+            $table->dateTime('updated_at')->nullable();
 
         });
     }
