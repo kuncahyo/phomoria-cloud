@@ -22,11 +22,12 @@ return new class extends Migration
             $table->string('description', 255)->nullable();
             $table->string('status', 32)->default('PENDING')->index();
             $table->text('qr_content')->nullable();
-            $table->timestamp('expires_at')->nullable();
-            $table->timestamp('paid_at')->nullable();
-            $table->timestamp('cancelled_at')->nullable();
+            $table->dateTime('expires_at')->nullable();
+            $table->dateTime('paid_at')->nullable();
+            $table->dateTime('cancelled_at')->nullable();
             $table->json('provider_response')->nullable();
-            $table->timestamps();
+            $table->dateTime('created_at')->nullable();
+            $table->dateTime('updated_at')->nullable();
             $table->index(['device_id', 'status']);
         });
     }
