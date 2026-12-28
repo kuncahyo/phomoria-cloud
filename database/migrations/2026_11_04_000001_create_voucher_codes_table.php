@@ -12,8 +12,9 @@ return new class extends Migration
             $table->id();
             $table->string('code', 100)->unique();
             $table->enum('status', ['active', 'used', 'secret'])->default('active');
-            $table->timestamp('expires_at')->nullable();
-            $table->timestamps();
+            $table->dateTime('expires_at')->nullable();
+            $table->dateTime('created_at')->nullable();
+            $table->dateTime('updated_at')->nullable();
         });
     }
 
