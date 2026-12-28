@@ -25,7 +25,8 @@ return new class extends Migration
             $table->string('channel_id', 16)->default('H2H');
             $table->string('currency', 3)->default('IDR');
             $table->boolean('is_active')->default(true);
-            $table->timestamps();
+            $table->dateTime('created_at')->nullable();
+            $table->dateTime('updated_at')->nullable();
             $table->index(['user_id', 'provider']);
         });
     }
