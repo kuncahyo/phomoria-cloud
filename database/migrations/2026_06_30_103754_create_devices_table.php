@@ -36,9 +36,10 @@ return new class extends Migration
                 ]
             )->default('ACTIVE');
 
-            $table->timestamp('last_online')->nullable();
+            $table->dateTime('last_online')->nullable();
 
-            $table->timestamps();
+            $table->dateTime('created_at')->nullable();
+            $table->dateTime('updated_at')->nullable();
 
         });
     }
