@@ -16,9 +16,10 @@ return new class extends Migration
             $table->foreignId('photo_session_id')->nullable()->unique()->constrained('photo_sessions')->nullOnDelete();
             $table->string('session_token_hash', 64)->unique();
             $table->enum('status', ['authorized', 'completed'])->default('authorized');
-            $table->timestamp('expires_at');
-            $table->timestamp('completed_at')->nullable();
-            $table->timestamps();
+            $table->dateTime('expires_at');
+            $table->dateTime('completed_at')->nullable();
+            $table->dateTime('created_at')->nullable();
+            $table->dateTime('updated_at')->nullable();
 
             $table->index(['user_id', 'device_id', 'status']);
         });
